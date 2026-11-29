@@ -39,6 +39,12 @@ class Settings(BaseSettings):
     dwarf_ftp_port: int = 21
     dwarf_device_model: str = "dwarf3"
     dwarf_ws_client_id: str = "0000DAF3-0000-1000-8000-00805F9B34FB"
+    # Draco camera roll (rotator) safety envelope in motor degrees. The firmware
+    # accepts any target, so dwarfAlp refuses moves outside this range.
+    draco_roll_min_deg: float = 0.0
+    draco_roll_max_deg: float = 180.0
+    # Roll motor RUN_TO speed parameter (5 measured about 1.5 deg/s).
+    draco_roll_speed: float = 10.0
 
     http_timeout_seconds: float = 5.0
     http_retries: int = 3
@@ -130,6 +136,11 @@ def normalize_dwarf_device_model(value: Optional[str]) -> str:
         return "dwarf2"
     if collapsed in {"dwarf 3", "dwarf3"}:
         return "dwarf3"
+    compact = collapsed.replace(" ", "")
+    if compact in {"dracosho", "dwarfdracosho", "dracoshoedition", "dwarfdracoshoedition"}:
+        return "dracosho"
+    if compact in {"draco", "dwarfdraco", "dracostandard", "dwarfdracostandard"}:
+        return "draco"
 
     return "dwarf3"
 

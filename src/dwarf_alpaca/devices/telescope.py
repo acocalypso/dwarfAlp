@@ -182,12 +182,12 @@ async def put_connected(
 
 @router.get("/description")
 def get_description():
-    return alpaca_response(value="DWARF 3 Telescope")
+    return alpaca_response(value=f"{get_active_device_profile().display_name} Telescope")
 
 
 @router.get("/name")
 def get_name():
-    return alpaca_response(value="DWARF 3 Telescope")
+    return alpaca_response(value=f"{get_active_device_profile().display_name} Telescope")
 
 
 @router.get("/driverversion")
@@ -346,7 +346,7 @@ def get_aperture_diameter():
 
 @router.get("/driverinfo")
 def get_driver_info():
-    return alpaca_response(value="DWARF 3 Alpaca Telescope Stub")
+    return alpaca_response(value=f"{get_active_device_profile().display_name} Alpaca telescope driver")
 
 
 @router.get("/doesrefraction")

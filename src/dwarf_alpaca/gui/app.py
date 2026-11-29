@@ -113,6 +113,8 @@ DWARF_MODEL_CHOICES: list[tuple[str, str, str]] = [
     ("DWARF 3", "dwarf3", "0000DAF3-0000-1000-8000-00805F9B34FB"),
     ("DWARF 2", "dwarf2", "0000DAF2-0000-1000-8000-00805F9B34FB"),
     ("DWARF mini", "dwarfmini", "0000DAF4-0000-1000-8000-00805F9B34FB"),
+    ("DWARF Draco", "draco", "0000DAF6-0000-1000-8000-00805F9B34FB"),
+    ("DWARF Draco SHO", "dracosho", "000DAF07-0000-1000-8000-00805F9B34FB"),
 ]
 
 WS_CLIENT_CHOICES: list[tuple[str, str]] = [
@@ -126,6 +128,10 @@ _CLIENT_ID_MODEL = {client_id: model for _, model, client_id in DWARF_MODEL_CHOI
 def _infer_dwarf_model_from_name(name: str) -> str | None:
     normalized = " ".join((name or "").lower().replace("_", " ").replace("-", " ").split())
     compact = normalized.replace(" ", "")
+    if "draco" in compact:
+        # The BLE name does not reveal the edition; the advertised service UUID
+        # (DAF6 Standard, 000DAF07 SHO) does and takes precedence when known.
+        return "dracosho" if "sho" in compact else "draco"
     if "mini" in normalized or "dwarf4" in compact:
         return "dwarfmini"
     if "dwarf3" in compact:
@@ -1475,17 +1481,28 @@ class MainWindow(QMainWindow):
         settings = self._current_settings()
         adapter = settings.ble_adapter
         provisioner = DwarfBleProvisioner()
-        devices = await provisioner.discover_devices(adapter=adapter)  # type: ignore[arg-type]
-        return [(device.name or "<unnamed>", getattr(device, "address", "")) for device in devices]
+        found = await provisioner.discover_device_models(adapter=adapter)  # type: ignore[arg-type]
+        return [
+            (device.name or "<unnamed>", getattr(device, "address", ""), model)
+            for device, model in found
+        ]
 
     def _on_discover_success(self, result: object) -> None:
         if not isinstance(result, list):
             return
-        devices = [(name, address) for name, address in result if isinstance(name, str)]
+        entries: list[tuple[str, str, str | None]] = []
+        for item in result:
+            if not isinstance(item, tuple) or not item or not isinstance(item[0], str):
+                continue
+            name, address = item[0], item[1] if len(item) > 1 else ""
+            advertised = item[2] if len(item) > 2 else None
+            entries.append((name, address, advertised))
+        devices = [(name, address) for name, address, _ in entries]
         self._discovered_device_models = {
             address: model
-            for name, address in devices
-            if address and (model := _infer_dwarf_model_from_name(name)) is not None
+            for name, address, advertised in entries
+            if address
+            and (model := advertised or _infer_dwarf_model_from_name(name)) is not None
         }
         self.provisioning_widget.populate_devices(devices)
         self.provisioning_widget.show_status(f"Found {len(devices)} device(s)")

@@ -1,0 +1,102 @@
+# DWARF Draco (Standard and SHO Edition)
+
+dwarfAlp 0.3.0 supports both Draco editions. They share optics, camera, mount and
+protocol and differ only in the filter wheel, so dwarfAlp has two profiles:
+
+| Profile id | Edition | Filter wheel in Alpaca | BLE service UUID |
+| --- | --- | --- | --- |
+| `draco` | Draco Standard | Astro, HO | `0000DAF6-0000-1000-8000-00805F9B34FB` |
+| `dracosho` | Draco SHO Edition | Astro, HO, SO | `000DAF07-0000-1000-8000-00805F9B34FB` |
+
+Select **DWARF Draco** or **DWARF Draco SHO** in the Control Center. The BLE name
+(`Draco_XXXXXX`) does not reveal the edition; the advertised service UUID does, and
+the Provisioning tab uses it to pick the right profile automatically.
+
+## Alpaca devices
+
+| Device | What it controls |
+| --- | --- |
+| Telescope | Mount slews (GoTo with the Draco's own calibration) and manual axis moves |
+| Camera | Tele camera raw FITS, gain 0–240, exposures up to 500 s, `CoolerOn` |
+| Focuser | Tele focus motor (absolute steps) |
+| Filter Wheel | Physical filter wheel (edition specific, see above) |
+| Rotator | Camera roll axis (field rotator), used for framing |
+| Switch ("Power") | 0 Dew heater, 1 Sensor cooling, 2 Sensor temperature (read-only) |
+
+### Camera
+
+Raw astronomy FITS from firmware 1.1.0.134 are **4096 × 3072**, 16-bit containers
+holding 12-bit data, **2.394 µm** pixels, Bayer **BGGR** (`BayerOffsetX/Y` = 1/1),
+focal length 340 mm, aperture 90 mm. Only 1×1 binning is offered.
+
+The Draco uses dual conversion gain and writes every frame three times: the fused
+frame (`…_16C.fits`) plus the unfused `…_HCG.fits` and `…_LCG.fits` channels. dwarfAlp
+delivers only the fused frame, which is the one carrying the selected filter.
+Capture folders are named `Draco_RAW_TELE_…` instead of `DWARF_RAW_TELE_…`.
+
+`CCDTemperature` is the tele sensor (CMOS) temperature; the Draco also reports wide
+and guide sensor temperatures, which are ignored for the imaging camera.
+
+### Cooling and dew heater
+
+The Draco has an automatic sensor cooler and a lens defog (dew) heater, both simple
+on/off switches in the firmware (`CMD_DEVICE_AUTO_COOLING` 17001 and
+`CMD_DEVICE_LENS_DEFOG` 17000 on module 18).
+
+- **Camera `CoolerOn`** turns automatic cooling on or off. There is no temperature
+  set-point and no cooler power reading, so `CanSetCCDTemperature` and
+  `CanGetCoolerPower` are false.
+- **Switch device**: switch 0 is the dew heater, switch 1 the same cooling switch,
+  switch 2 a read-only gauge with the sensor temperature. In NINA, add the Switch
+  ("DWARF Draco … Power") under *Equipment → Switch* to toggle them.
+
+State changes made in the DWARFLAB app are picked up from the Draco's notifications.
+
+### Rotator and framing
+
+The Draco rotates the tele camera on its roll axis (step motor 0). dwarfAlp drives it
+directly and reads the angle back from the Draco, so `MechanicalPosition` is the real
+motor angle (the same value the firmware writes as `ROLLPOS` in each FITS header).
+
+- The firmware does **not** limit the roll target, so dwarfAlp refuses mechanical
+  targets outside a safety envelope of 0–180° (`draco_roll_min_deg` /
+  `draco_roll_max_deg`). The DWARFLAB app itself only offers ±90° frame rotation.
+- The roll axis covers 180°, so a requested sky angle that cannot be reached is
+  driven to its 180° equivalent (same framing, upside down); `Position` then reports
+  the angle really reached.
+- In NINA set *Options → Equipment → Rotator → Range type* to **Half** so that it
+  accepts the 180° equivalent after plate solving.
+- Framing: in NINA's Framing Assistant set the rotation, then use **Slew, center and
+  rotate**. NINA plate-solves, `Sync`s the rotator and moves it to the frame angle.
+
+### Filters
+
+| Filter | Firmware value | Standard | SHO |
+| --- | :---: | :---: | :---: |
+| Astro | 1 | ✓ | ✓ |
+| HO (Hα + O III) | 2 | ✓ | ✓ |
+| SO (S II + O III) | 4 | – | ✓ |
+
+Value 3 is the dark position (used by the Draco's dark-frame workflow) and 5 is the
+app's combined SHO mode (alternating captures through HO and SO); neither is a
+single filter, so neither is offered to Alpaca clients. A filter change turns the
+physical wheel and is confirmed by the Draco in about 1–2 s.
+
+## Verification (2026-11-29)
+
+Tested on a Draco SHO Edition, application firmware 1.1.0.134, system 20261111a:
+
+| Area | Result |
+| --- | --- |
+| BLE identity | Advertises `000DAF07` (SHO), name `Draco_7406C0` |
+| Camera | 1 ms / gain 0 frames delivered through Alpaca ImageBytes, 4096 × 3072 |
+| Filters | Astro, HO and SO selected; file names and FITS `FILTER` match |
+| Dew heater, cooling | Switched on/off; firmware state read back and notifications received |
+| Rotator | Absolute, relative and sync moves; angle read back within 0.001° |
+| Mount | Both axes moved and returned (checked with the Draco's own IMU) |
+| Focuser | Moved out and back with live position notifications |
+
+Not yet verified under the night sky: the Draco's plate-solving calibration and
+GoTo (daylight calibration fails as expected, `CODE_ASTRO_GOTO_FAILED`), long
+exposures, and NINA autofocus. The roll axis was moved between 92° and 126° only;
+the 0–180° envelope ends have not been driven.

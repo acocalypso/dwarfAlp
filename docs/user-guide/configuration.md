@@ -86,7 +86,9 @@ the authoritative source.
 
 | Field / environment suffix | Purpose | Default | Example |
 | --- | --- | --- | --- |
-| `dwarf_device_model` | Capability profile: `dwarf2`, `dwarf3`, `dwarfmini` | `dwarf3` | `dwarfmini` |
+| `dwarf_device_model` | Capability profile: `dwarf2`, `dwarf3`, `dwarfmini`, `draco`, `dracosho` | `dwarf3` | `dracosho` |
+| `draco_roll_min_deg` / `draco_roll_max_deg` | Draco rotator safety envelope (motor degrees) | `0` / `180` | `10` / `170` |
+| `draco_roll_speed` | Draco roll motor speed parameter | `10` | `5` |
 | `dwarf_ap_ip` | Reachable AP or STA address | `192.168.88.1` | `192.168.178.90` |
 | `dwarf_ws_client_id` | WebSocket identity; normally profile-derived | DWARF 3 ID | leave profile default |
 | `dwarf_http_port` / `dwarf_jpeg_port` | Device API/preview ports | `8082` / `8092` | `8082` |

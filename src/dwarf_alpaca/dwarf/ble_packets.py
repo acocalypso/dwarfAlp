@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Tuple, Type
+from typing import Dict, Iterable, Tuple, Type
 
 from google.protobuf import message as _message
 
@@ -19,7 +19,31 @@ DWARF_CHARACTERISTIC_UUID = "00009999-0000-1000-8000-00805f9b34fb"
 DWARF_SERVICE_UUIDS: Tuple[str, ...] = (
     "0000daf2-0000-1000-8000-00805f9b34fb",
     "0000daf3-0000-1000-8000-00805f9b34fb",
+    "0000daf4-0000-1000-8000-00805f9b34fb",
+    "0000daf6-0000-1000-8000-00805f9b34fb",
+    "000daf07-0000-1000-8000-00805f9b34fb",
 )
+# Advertised BLE service UUID -> dwarfAlp model. The DWARFLAB app indexes these
+# by DeviceType ordinal (APK 3.4.6): DWARF 2, DWARF 3, mini, Draco Standard
+# (hardware version 0) and Draco SHO (hardware version 1). A Draco SHO was
+# confirmed advertising 000DAF07 on 2026-11-29.
+MODEL_BY_SERVICE_UUID: Dict[str, str] = {
+    "0000daf2-0000-1000-8000-00805f9b34fb": "dwarf2",
+    "0000daf3-0000-1000-8000-00805f9b34fb": "dwarf3",
+    "0000daf4-0000-1000-8000-00805f9b34fb": "dwarfmini",
+    "0000daf6-0000-1000-8000-00805f9b34fb": "draco",
+    "000daf07-0000-1000-8000-00805f9b34fb": "dracosho",
+}
+
+
+def model_from_service_uuids(uuids: Iterable[str]) -> str | None:
+    """Return the dwarfAlp model advertised by a DWARF BLE service UUID."""
+
+    for uuid in uuids:
+        model = MODEL_BY_SERVICE_UUID.get(str(uuid).lower())
+        if model is not None:
+            return model
+    return None
 DEFAULT_BLE_PASSWORD = "DWARF_12345678"
 
 

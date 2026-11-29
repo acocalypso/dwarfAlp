@@ -18,8 +18,9 @@
 
 DWARFLAB 3.4.1 declares Draco as model ID 6. The
 [Draco research reference](../site/draco.html) covers app parameters and
-model-specific workflows. Firmware behavior and dwarfAlp compatibility remain
-unverified.
+model-specific workflows. dwarfAlp 0.3.0 adds `draco` and `dracosho` profiles,
+verified on a Draco SHO with firmware 1.1.0.134; see the
+[Draco guide](../user-guide/draco.md).
 
 | Finding | APK/capture behavior | Previous repository behavior | Required change | Status |
 |---|---|---|---|---|

@@ -15,6 +15,7 @@ enum ModuleId {
     MODULE_SHOOTING_SCHEDULE = 13; // 16100-16300 Shooting schedule module
     MODULE_DEVICE_CONFIG = 14; // 16400-16499 V3 Device configuration module
     MODULE_CAMERA_PARAMS = 15; // 16700-16799 V3 Camera parameters module
+    MODULE_DEVICE = 18; // 17000-17099 Device hardware controls (Draco defog, cooling)
 }
 
 enum MessageTypeId {
@@ -315,6 +316,10 @@ enum DwarfCMD {
     CMD_V3_NOTIFY_TEMPERATURE2 = 15292; // Deprecated compatibility alias.
     CMD_NOTIFY_SKY_TARGET_FINDER_STATE = 15296;
     CMD_V3_NOTIFY_OBSERVATION_STATE = 15296; // Deprecated compatibility alias.
+    CMD_NOTIFY_LENS_DEFOG_STATE = 15301; // Draco lens defog (dew heater) state
+    CMD_NOTIFY_AUTO_COOLING_STATE = 15302; // Draco automatic sensor cooling state
+    CMD_NOTIFY_AUTO_SHUTDOWN_STATE = 15303; // Auto shutdown state
+    CMD_NOTIFY_ROLL_LEVEL_CALIBRATION_ANGLE = 15304; // Draco roll level calibration offset
 
     CMD_PANORAMA_START_GRID = 15500; // Start panorama
     CMD_PANORAMA_STOP = 15501; // Stop panorama
@@ -340,6 +345,10 @@ enum DwarfCMD {
     CMD_V3_CAMERA_PARAMS_ADJUST = 16703; // Deprecated compatibility alias.
     CMD_PARAM_SET_AUTO_PARAMS = 16706;
     CMD_V3_CAMERA_PARAMS_STREAM_CTRL = 16706; // Deprecated compatibility alias.
+
+    CMD_DEVICE_LENS_DEFOG = 17000; // Draco lens defog (dew heater) on/off
+    CMD_DEVICE_AUTO_COOLING = 17001; // Draco automatic sensor cooling on/off
+    CMD_DEVICE_AUTO_SHUTDOWN = 17002; // Auto shutdown on/off
 }
 
 enum DwarfErrorCode {

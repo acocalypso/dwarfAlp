@@ -14,6 +14,11 @@ import structlog
 
 logger = structlog.get_logger(__name__)
 
+# Raw astronomy capture folders: DWARF 2/3/mini use "DWARF_RAW_...", Draco
+# firmware 1.1.0.134 uses "Draco_RAW_...".
+ASTRO_RAW_DIR_PREFIXES: tuple[str, ...] = ("DWARF_RAW", "Draco_RAW")
+_UNFUSED_DCG_SUFFIXES: tuple[str, ...] = ("_hcg.fits", "_lcg.fits", "_hcg.fit", "_lcg.fit")
+
 
 PHOTO_EXTENSIONS = (".jpg", ".jpeg", ".png", ".fits", ".fit")
 CAPTURE_CLOCK_TOLERANCE_SECONDS = 10.0
@@ -129,6 +134,8 @@ class DwarfFtpClient:
                 lower = name.lower()
                 if not lower.endswith((".fits", ".fit")) or lower.startswith("stacked"):
                     continue
+                if lower.endswith(_UNFUSED_DCG_SUFFIXES):
+                    continue
                 path = f"{directory.rstrip('/')}/{name}"
                 timestamp = self._embedded_capture_timestamp(name)
                 if timestamp is None:
@@ -221,7 +228,7 @@ class DwarfFtpClient:
             except error_perm:
                 subdirs = []
             capture_dirs = [
-                subdir for subdir in subdirs if subdir.startswith("DWARF_RAW")
+                subdir for subdir in subdirs if subdir.startswith(ASTRO_RAW_DIR_PREFIXES)
             ]
             # A Mini with a populated SD card can have hundreds of astronomy
             # directories. Walking all of them took 26 seconds on hardware and
@@ -248,6 +255,12 @@ class DwarfFtpClient:
                     # Returning one can also select an older completed stack
                     # while the requested raw frame is still being written.
                     if lower.startswith("stacked"):
+                        continue
+                    # Draco writes each dual-conversion-gain frame three times:
+                    # the fused frame plus the unfused _HCG/_LCG channels. Only
+                    # the fused frame carries the selected filter and is the
+                    # exposure an ASCOM client asked for.
+                    if lower.endswith(_UNFUSED_DCG_SUFFIXES):
                         continue
                     timestamp = self._fetch_timestamp(ftp, name)
                     path = f"{full_dir.rstrip('/')}/{name}"

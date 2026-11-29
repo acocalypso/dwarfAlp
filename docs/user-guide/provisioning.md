@@ -8,6 +8,8 @@ It is optional when you use the telescope's own access point (AP mode).
 1. Turn on Bluetooth and Wi-Fi on the PC, then power on the DWARF nearby.
 2. Open **Provisioning** and select **Discover devices**.
 3. Select the exact discovered unit. This updates the model selection.
+   The model comes from the advertised BLE service UUID (a Draco's name does not
+   say whether it is a Standard or SHO Edition; the UUID does).
 4. Select **Fetch Wi-Fi list**, choose the intended SSID, and enter its password.
 5. Enter the device BLE password. Do not put a real password in screenshots or logs.
 6. Select **Provision Wi-Fi** and wait for a successful STA address.

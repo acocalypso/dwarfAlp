@@ -25,8 +25,12 @@ Add and connect the devices in this order:
 1. **Camera** — choose `<model> Camera` as device number `0`.
 2. **Telescope** — choose `<model> Telescope` as device number `0`.
 3. **Focuser** — choose `<model> Focuser` as device number `0`.
-4. **Filter wheel** — add it for DWARF 3 or DWARF mini only. DWARF 2 correctly
+4. **Filter wheel** — add it for DWARF 3, DWARF mini, or Draco. DWARF 2 correctly
    advertises no filter wheel.
+5. **Rotator** (Draco only) — choose `<model> Rotator` and set *Options → Equipment →
+   Rotator → Range type* to **Half**; the Draco roll axis covers 180°.
+6. **Switch** (Draco only) — choose `<model> Power` for the dew heater and sensor
+   cooling. The camera's cooler toggle controls the same cooling.
 
 ![NINA camera connection](../../images/Setup/4.jpg)
 
@@ -57,6 +61,10 @@ The first uncalibrated deep-sky slew can trigger autofocus, plate-solving calibr
 and then GoTo on the DWARF. Accurate observing coordinates are required. The process
 can take several attempts and can move the telescope; keep it attended. Later slews
 use ordinary GoTo while calibration remains valid.
+
+With a Draco, use the Framing Assistant's **Slew, center and rotate** to frame a
+target at a chosen angle: NINA solves, syncs the rotator, and turns the camera. See
+the [Draco guide](draco.md#rotator-and-framing).
 
 NINA's Alpaca coordinate-slew method does not include a target name. When the local
 NINA sky-atlas database can be matched, dwarfAlp sends its catalogue name; otherwise

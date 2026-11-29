@@ -29,7 +29,9 @@ def _dwarfalp_openapi() -> dict[str, Any]:
         Settings(
             force_simulation=True,
             discovery_enabled=False,
-            dwarf_device_model="dwarf3",
+            # Draco SHO mounts every Alpaca device dwarfAlp implements
+            # (including Rotator and Switch); other models mount a subset.
+            dwarf_device_model="dracosho",
         )
     )
     specification = app.openapi()
@@ -37,9 +39,10 @@ def _dwarfalp_openapi() -> dict[str, Any]:
         {
             "title": "DwarfAlp ASCOM Alpaca API",
             "description": (
-                "ASCOM Alpaca telescope, camera, focuser and filter-wheel API for "
-                "DWARF 2, DWARF 3 and DWARF mini. The API follows Alpaca response "
-                "envelopes; device-specific behavior is documented in the companion registry."
+                "ASCOM Alpaca telescope, camera, focuser, filter-wheel, rotator and switch "
+                "API for DWARF 2, DWARF 3, DWARF mini and Draco. Rotator and switch exist only "
+                "for the Draco. The API follows Alpaca response envelopes; device-specific "
+                "behavior is documented in the companion registry."
             ),
             "license": {"name": "See repository LICENSE", "identifier": "MIT"},
         }

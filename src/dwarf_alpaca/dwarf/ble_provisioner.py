@@ -17,6 +17,7 @@ from .ble_packets import (
     build_req_getwifilist,
     build_req_sta,
     describe_ble_error,
+    model_from_service_uuids,
     parse_notification,
 )
 
@@ -70,7 +71,34 @@ class DwarfBleProvisioner:
         if BleakScanner is None:
             return []
         devices = await BleakScanner.discover(adapter=adapter, timeout=timeout)
-        return [device for device in devices if device.name and device.name.startswith("DWARF")]
+        return [
+            device
+            for device in devices
+            if device.name and device.name.upper().startswith(("DWARF", "DRACO"))
+        ]
+
+    @staticmethod
+    async def discover_device_models(
+        *, adapter: str | None = None, timeout: float = 10.0
+    ) -> list[tuple[BLEDevice, str | None]]:
+        """Discover DWARF devices with the model their advertisement declares.
+
+        The advertised service UUID distinguishes models the BLE name cannot,
+        such as Draco Standard (DAF6) and Draco SHO (000DAF07).
+        """
+
+        if BleakScanner is None:
+            return []
+        found = await BleakScanner.discover(adapter=adapter, timeout=timeout, return_adv=True)
+        results: list[tuple[BLEDevice, str | None]] = []
+        for device, advertisement in found.values():
+            uuids = list(getattr(advertisement, "service_uuids", None) or [])
+            model = model_from_service_uuids(uuids)
+            name = device.name or ""
+            if model is None and not name.upper().startswith(("DWARF", "DRACO")):
+                continue
+            results.append((device, model))
+        return results
 
     async def provision(
         self,

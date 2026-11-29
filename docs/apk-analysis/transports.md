@@ -32,10 +32,14 @@ The APK registers these Bluetooth-base UUIDs:
 | DAF2 | `0000DAF2-0000-1000-8000-00805F9B34FB` | DWARF 2 identity/service family |
 | DAF3 | `0000DAF3-0000-1000-8000-00805F9B34FB` | DWARF 3 identity/service family |
 | DAF4 | `0000DAF4-0000-1000-8000-00805F9B34FB` | DWARF Mini identity/service family |
-| DAF5 | `0000DAF5-0000-1000-8000-00805F9B34FB` | registered; semantic role unresolved |
-| DAF6 | `0000DAF6-0000-1000-8000-00805F9B34FB` | registered; semantic role unresolved |
-| DAF07 | `000DAF07-0000-1000-8000-00805F9B34FB` | registered exactly as shown; role unresolved |
+| DAF5 | `0000DAF5-0000-1000-8000-00805F9B34FB` | `DeviceType` ordinal 4 (`DWARF_4`, unreleased) |
+| DAF6 | `0000DAF6-0000-1000-8000-00805F9B34FB` | Draco Standard (`DeviceType` ordinal 5) |
+| DAF07 | `000DAF07-0000-1000-8000-00805F9B34FB` | Draco SHO (`DeviceType` ordinal 6 in APK 3.4.6); advertised by a Draco SHO, 2026-11-29 |
 | 9999 | `00009999-0000-1000-8000-00805F9B34FB` | characteristic used by connection flow; direction needs capture |
+
+The app picks the service UUID by `DeviceType` ordinal (`wa0` in APK 3.4.1) and
+reverses the mapping from the advertisement, so the UUID identifies the model and,
+for the Draco, the edition. dwarfAlp uses the same mapping to choose a profile.
 
 The app and dwarfAlp protobufs expose get-config, AP/STA state, Wi-Fi list,
 Wi-Fi credential submission, reset and system-info messages. The reconstructed

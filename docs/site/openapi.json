@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DwarfAlp ASCOM Alpaca API",
-    "version": "0.2.0",
-    "description": "ASCOM Alpaca telescope, camera, focuser and filter-wheel API for DWARF 2, DWARF 3 and DWARF mini. The API follows Alpaca response envelopes; device-specific behavior is documented in the companion registry.",
+    "version": "0.3.0",
+    "description": "ASCOM Alpaca telescope, camera, focuser, filter-wheel, rotator and switch API for DWARF 2, DWARF 3, DWARF mini and Draco. Rotator and switch exist only for the Draco. The API follows Alpaca response envelopes; device-specific behavior is documented in the companion registry.",
     "license": {
       "name": "See repository LICENSE",
       "identifier": "MIT"
@@ -2330,9 +2330,16 @@
           {
             "name": "CoolerOn",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": "boolean",
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Cooleron"
             }
           }
@@ -3856,6 +3863,1164 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/description": {
+      "get": {
+        "summary": "Get Description",
+        "operationId": "get_description_api_v1_rotator_0_description_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/name": {
+      "get": {
+        "summary": "Get Name",
+        "operationId": "get_name_api_v1_rotator_0_name_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/driverversion": {
+      "get": {
+        "summary": "Get Driver Version",
+        "operationId": "get_driver_version_api_v1_rotator_0_driverversion_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/interfaceversion": {
+      "get": {
+        "summary": "Get Interface Version",
+        "operationId": "get_interface_version_api_v1_rotator_0_interfaceversion_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/driverinfo": {
+      "get": {
+        "summary": "Get Driver Info",
+        "operationId": "get_driver_info_api_v1_rotator_0_driverinfo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/supportedactions": {
+      "get": {
+        "summary": "Get Supported Actions",
+        "operationId": "get_supported_actions_api_v1_rotator_0_supportedactions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/connected": {
+      "get": {
+        "summary": "Get Connected",
+        "operationId": "get_connected_api_v1_rotator_0_connected_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Put Connected",
+        "operationId": "put_connected_api_v1_rotator_0_connected_put",
+        "parameters": [
+          {
+            "name": "Connected",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Connected"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/canreverse": {
+      "get": {
+        "summary": "Get Can Reverse",
+        "operationId": "get_can_reverse_api_v1_rotator_0_canreverse_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/reverse": {
+      "get": {
+        "summary": "Get Reverse",
+        "operationId": "get_reverse_api_v1_rotator_0_reverse_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Put Reverse",
+        "operationId": "put_reverse_api_v1_rotator_0_reverse_put",
+        "parameters": [
+          {
+            "name": "Reverse",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reverse"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/stepsize": {
+      "get": {
+        "summary": "Get Step Size",
+        "operationId": "get_step_size_api_v1_rotator_0_stepsize_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/ismoving": {
+      "get": {
+        "summary": "Get Is Moving",
+        "operationId": "get_is_moving_api_v1_rotator_0_ismoving_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/mechanicalposition": {
+      "get": {
+        "summary": "Get Mechanical Position",
+        "operationId": "get_mechanical_position_api_v1_rotator_0_mechanicalposition_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/position": {
+      "get": {
+        "summary": "Get Position",
+        "operationId": "get_position_api_v1_rotator_0_position_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/targetposition": {
+      "get": {
+        "summary": "Get Target Position",
+        "operationId": "get_target_position_api_v1_rotator_0_targetposition_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/moveabsolute": {
+      "put": {
+        "summary": "Put Move Absolute",
+        "operationId": "put_move_absolute_api_v1_rotator_0_moveabsolute_put",
+        "parameters": [
+          {
+            "name": "Position",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Position"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/move": {
+      "put": {
+        "summary": "Put Move",
+        "operationId": "put_move_api_v1_rotator_0_move_put",
+        "parameters": [
+          {
+            "name": "Position",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Position"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/movemechanical": {
+      "put": {
+        "summary": "Put Move Mechanical",
+        "operationId": "put_move_mechanical_api_v1_rotator_0_movemechanical_put",
+        "parameters": [
+          {
+            "name": "Position",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Position"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/sync": {
+      "put": {
+        "summary": "Put Sync",
+        "operationId": "put_sync_api_v1_rotator_0_sync_put",
+        "parameters": [
+          {
+            "name": "Position",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Position"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rotator/0/halt": {
+      "put": {
+        "summary": "Put Halt",
+        "operationId": "put_halt_api_v1_rotator_0_halt_put",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/description": {
+      "get": {
+        "summary": "Get Description",
+        "operationId": "get_description_api_v1_switch_0_description_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/name": {
+      "get": {
+        "summary": "Get Name",
+        "operationId": "get_name_api_v1_switch_0_name_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/driverversion": {
+      "get": {
+        "summary": "Get Driver Version",
+        "operationId": "get_driver_version_api_v1_switch_0_driverversion_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/interfaceversion": {
+      "get": {
+        "summary": "Get Interface Version",
+        "operationId": "get_interface_version_api_v1_switch_0_interfaceversion_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/driverinfo": {
+      "get": {
+        "summary": "Get Driver Info",
+        "operationId": "get_driver_info_api_v1_switch_0_driverinfo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/supportedactions": {
+      "get": {
+        "summary": "Get Supported Actions",
+        "operationId": "get_supported_actions_api_v1_switch_0_supportedactions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/connected": {
+      "get": {
+        "summary": "Get Connected",
+        "operationId": "get_connected_api_v1_switch_0_connected_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Put Connected",
+        "operationId": "put_connected_api_v1_switch_0_connected_put",
+        "parameters": [
+          {
+            "name": "Connected",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Connected"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/maxswitch": {
+      "get": {
+        "summary": "Get Max Switch",
+        "operationId": "get_max_switch_api_v1_switch_0_maxswitch_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/canwrite": {
+      "get": {
+        "summary": "Get Can Write",
+        "operationId": "get_can_write_api_v1_switch_0_canwrite_get",
+        "parameters": [
+          {
+            "name": "Id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/getswitchname": {
+      "get": {
+        "summary": "Get Switch Name",
+        "operationId": "get_switch_name_api_v1_switch_0_getswitchname_get",
+        "parameters": [
+          {
+            "name": "Id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/getswitchdescription": {
+      "get": {
+        "summary": "Get Switch Description",
+        "operationId": "get_switch_description_api_v1_switch_0_getswitchdescription_get",
+        "parameters": [
+          {
+            "name": "Id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/minswitchvalue": {
+      "get": {
+        "summary": "Get Min Switch Value",
+        "operationId": "get_min_switch_value_api_v1_switch_0_minswitchvalue_get",
+        "parameters": [
+          {
+            "name": "Id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/maxswitchvalue": {
+      "get": {
+        "summary": "Get Max Switch Value",
+        "operationId": "get_max_switch_value_api_v1_switch_0_maxswitchvalue_get",
+        "parameters": [
+          {
+            "name": "Id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/switchstep": {
+      "get": {
+        "summary": "Get Switch Step",
+        "operationId": "get_switch_step_api_v1_switch_0_switchstep_get",
+        "parameters": [
+          {
+            "name": "Id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/getswitchvalue": {
+      "get": {
+        "summary": "Get Switch Value",
+        "operationId": "get_switch_value_api_v1_switch_0_getswitchvalue_get",
+        "parameters": [
+          {
+            "name": "Id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/getswitch": {
+      "get": {
+        "summary": "Get Switch",
+        "operationId": "get_switch_api_v1_switch_0_getswitch_get",
+        "parameters": [
+          {
+            "name": "Id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/setswitch": {
+      "put": {
+        "summary": "Put Set Switch",
+        "operationId": "put_set_switch_api_v1_switch_0_setswitch_put",
+        "parameters": [
+          {
+            "name": "Id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Id"
+            }
+          },
+          {
+            "name": "State",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/setswitchvalue": {
+      "put": {
+        "summary": "Put Set Switch Value",
+        "operationId": "put_set_switch_value_api_v1_switch_0_setswitchvalue_put",
+        "parameters": [
+          {
+            "name": "Id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Id"
+            }
+          },
+          {
+            "name": "Value",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Value"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/switch/0/setswitchname": {
+      "put": {
+        "summary": "Put Set Switch Name",
+        "operationId": "put_set_switch_name_api_v1_switch_0_setswitchname_put",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }

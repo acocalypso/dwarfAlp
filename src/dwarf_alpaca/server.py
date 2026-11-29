@@ -18,6 +18,8 @@ from .devices.camera import router as camera_router
 from .devices.filterwheel import preload_filters
 from .devices.filterwheel import router as filterwheel_router
 from .devices.focuser import router as focuser_router
+from .devices.rotator import router as rotator_router
+from .devices.switch import router as switch_router
 from .devices.telescope import configure_site_location
 from .devices.telescope import router as telescope_router
 from .discovery import DiscoveryService
@@ -132,6 +134,10 @@ def build_app(settings: Settings) -> FastAPI:
     app.include_router(camera_router, prefix="/api/v1/camera/0")
     app.include_router(focuser_router, prefix="/api/v1/focuser/0")
     app.include_router(filterwheel_router, prefix="/api/v1/filterwheel/0")
+    if profile.has_rotator:
+        app.include_router(rotator_router, prefix="/api/v1/rotator/0")
+    if profile.has_dew_heater or profile.has_cooler:
+        app.include_router(switch_router, prefix="/api/v1/switch/0")
     app.add_middleware(AccessLogMiddleware)
 
     return app

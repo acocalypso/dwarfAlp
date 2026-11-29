@@ -93,7 +93,8 @@ from ..proto.task_center_pb2 import (
     ResSwitchShootingTech,
 )
 from . import exposure
-from .ftp_client import DwarfFtpClient, FtpPhotoEntry
+from .draco import DracoControls
+from .ftp_client import ASTRO_RAW_DIR_PREFIXES, DwarfFtpClient, FtpPhotoEntry
 from .http_client import DwarfHttpClient
 from .ws_client import DwarfCommandError, DwarfWsClient, send_and_check
 
@@ -300,6 +301,7 @@ FALLBACK_FILTER_LABELS = ["VIS", "Astro", "HO"]
 FALLBACK_FILTER_LABELS_MINI = ["Astro", "HO"]
 _MINI_CANONICAL_FILTER_LABELS = tuple(FALLBACK_FILTER_LABELS_MINI)
 
+_ASTRO_RAW_FOLDER_PREFIXES = tuple(f"{prefix}_" for prefix in ASTRO_RAW_DIR_PREFIXES)
 _MAX_JOYSTICK_SPEED = 30.0
 _MIN_JOYSTICK_SPEED = 0.1
 
@@ -566,7 +568,14 @@ class DwarfSession:
             timeout=settings.ftp_timeout_seconds,
             poll_interval=settings.ftp_poll_interval_seconds,
         )
-        self._refs: dict[str, int] = {"telescope": 0, "camera": 0, "focuser": 0, "filterwheel": 0}
+        self._refs: dict[str, int] = {
+            "telescope": 0,
+            "camera": 0,
+            "focuser": 0,
+            "filterwheel": 0,
+            "rotator": 0,
+            "switch": 0,
+        }
         self._master_lock_acquired = False
         self._master_lock_lock = asyncio.Lock()
         self._lock = asyncio.Lock()
@@ -656,6 +665,18 @@ class DwarfSession:
         self._calibration_trace_started: float | None = None
         self._calibration_trace_last_state: float | None = None
         self._calibration_trace_notifications = 0
+        # Draco-only hardware: dew heater, sensor cooling and camera roll.
+        self.draco: DracoControls | None = self._build_draco_controls()
+
+    def _build_draco_controls(self) -> DracoControls | None:
+        if not self.profile.is_draco:
+            return None
+        return DracoControls(
+            self,
+            roll_min_deg=self.settings.draco_roll_min_deg,
+            roll_max_deg=self.settings.draco_roll_max_deg,
+            roll_speed=self.settings.draco_roll_speed,
+        )
 
     @property
     def is_simulated(self) -> bool:
@@ -731,6 +752,8 @@ class DwarfSession:
         return mode
 
     def _fallback_filter_labels(self) -> list[str]:
+        if self.profile.filters.labels:
+            return list(self.profile.filters.labels)
         if self._is_dwarf_mini():
             return FALLBACK_FILTER_LABELS_MINI
         return FALLBACK_FILTER_LABELS
@@ -1029,6 +1052,25 @@ class DwarfSession:
 
         self._ws_bootstrapped = True
 
+    async def _refresh_v3_device_state(self) -> dict[str, Any] | None:
+        """Query the task-center snapshot (16405) and apply it."""
+
+        if self.simulation:
+            return None
+        await self._ensure_ws()
+        response = await self._send_request(
+            _MODULE_DEVICE_CONFIG,
+            _CMD_TASK_GET_DEVICE_STATE,
+            ReqGetDeviceStateInfo(),
+            ResGetDeviceStateInfo,
+            timeout=5.0,
+            suppress_timeout_warning=True,
+            close_ws_on_timeout=False,
+        )
+        if not isinstance(response, ResGetDeviceStateInfo):
+            return None
+        return self._apply_v3_device_state_info(response)
+
     async def _bootstrap_v3_state(self) -> None:
         if self.simulation or not self._uses_v3_protocol() or not self._ws_client.connected:
             return
@@ -1191,6 +1233,12 @@ class DwarfSession:
         self._trace_calibration_notification(packet)
         module_id = getattr(packet, "module_id", None)
         command_id = getattr(packet, "cmd", None)
+        if self.draco is not None and self.draco.handle_notification(
+            int(module_id or 0),
+            int(command_id or 0),
+            bytes(getattr(packet, "data", b"") or b""),
+        ):
+            return
         # Camera parameter notifications are emitted by MODULE_CAMERA_PARAMS
         # (15) on current DWARF 3 firmware, not MODULE_NOTIFY (9). Process them
         # before the generic notification-module guard.
@@ -1741,6 +1789,12 @@ class DwarfSession:
             return
         if not message.HasField("temperature"):
             return
+        if self.draco is not None:
+            if int(message.camera_type) != 0:
+                # Draco also reports the wide and guide sensors; only the tele
+                # sensor temperature is the imaging camera's CCDTemperature.
+                return
+            self.draco.record_tele_cmos_temperature(float(message.temperature))
         self.camera_state.temperature_c = float(message.temperature)
         self.camera_state.last_temperature_time = time.time()
         # V3 temperature2 notification does not include a response code.
@@ -2560,6 +2614,8 @@ class DwarfSession:
             with contextlib.suppress(asyncio.CancelledError):
                 await self.camera_state.capture_task
         self.camera_state.capture_task = None
+        if self.draco is not None:
+            await self.draco.shutdown()
 
         await self._cancel_capture_protocol_tasks()
 
@@ -5225,7 +5281,9 @@ class DwarfSession:
             await self._ensure_ws()
             last_error: Exception | None = None
             selected_candidate = int(candidate_ids[0]) if candidate_ids else int(param_id)
-            filter_timeout_s = 1.0
+            # DWARF 3/mini switch an IR-cut instantly; the Draco turns a physical
+            # filter wheel and only confirms once it has stopped.
+            filter_timeout_s = 20.0 if self.profile.is_draco else 1.0
             for candidate in candidate_ids:
                 adjust_request = ReqSetGeneralIntParam()
                 adjust_request.param_id = int(candidate)
@@ -5319,8 +5377,11 @@ class DwarfSession:
             await self._apply_filter_option(position, option)
             return option.label
 
-    async def _ensure_default_filter(self, default_filter: str = "VIS") -> None:
+    async def _ensure_default_filter(self, default_filter: str | None = None) -> None:
         state = self.camera_state
+        if default_filter is None:
+            # Draco has no VIS (clear) position; the app defaults to Astro.
+            default_filter = "Astro" if self.profile.is_draco else "VIS"
         target = default_filter.strip()
         if not target:
             return
@@ -6286,6 +6347,8 @@ class DwarfSession:
             ):
                 cmos_temperature = tele.cmos_temperature
                 temperature = int(cmos_temperature.temperature)
+                if self.draco is not None:
+                    self.draco.record_tele_cmos_temperature(float(temperature))
                 self.camera_state.temperature_c = float(temperature)
                 self.camera_state.last_temperature_time = time.time()
                 self.camera_state.last_temperature_code = protocol_pb2.OK
@@ -6306,6 +6369,10 @@ class DwarfSession:
                 )
 
         has_device = callable(has_field) and response.HasField("device_state_info")
+        if has_device and self.draco is not None:
+            self.draco.apply_device_state(response.device_state_info)
+            parsed["lens_defog_on"] = self.draco.state.lens_defog_on
+            parsed["auto_cooling_on"] = self.draco.state.auto_cooling_on
         if has_device and response.device_state_info.HasField("calibration_result"):
             calibration = response.device_state_info.calibration_result
             azimuth = float(calibration.azi)
@@ -7105,7 +7172,7 @@ class DwarfSession:
         if entry.directory == self._last_continuous_folder:
             return False
         folder_name = entry.directory.rstrip("/").rsplit("/", 1)[-1]
-        if not folder_name.startswith("DWARF_RAW_"):
+        if not folder_name.startswith(_ASTRO_RAW_FOLDER_PREFIXES):
             return False
         folder_started = DwarfFtpClient._embedded_capture_timestamp(folder_name)
         if folder_started is None:
@@ -7189,7 +7256,7 @@ class DwarfSession:
             )
         if cont.folder:
             folder_name = cont.folder.rstrip("/").rsplit("/", 1)[-1]
-            if folder_name.startswith("DWARF_RAW_"):
+            if folder_name.startswith(_ASTRO_RAW_FOLDER_PREFIXES):
                 self._schedule_astro_folder_cleanup(folder_name, capture_id=cont.first_capture_id)
 
     async def _report_frames_left_on_device(
@@ -7324,7 +7391,7 @@ class DwarfSession:
 
     @staticmethod
     def _astro_session_folder(path: str | None) -> str | None:
-        """Return the DWARF_RAW_* session folder name of a downloaded FITS path."""
+        """Return the raw (DWARF_RAW_* / Draco_RAW_*) session folder name of a downloaded FITS path."""
 
         if not isinstance(path, str) or not path.strip():
             return None
@@ -7332,7 +7399,7 @@ class DwarfSession:
         if len(parts) < 2:
             return None
         folder = parts[-2]
-        if not folder.startswith("DWARF_RAW_"):
+        if not folder.startswith(_ASTRO_RAW_FOLDER_PREFIXES):
             return None
         return folder
 
@@ -8091,6 +8158,7 @@ def configure_session(settings: Settings) -> None:
         _session.settings = settings
         _session.profile = get_device_profile(settings.dwarf_device_model)
         _session.simulation = settings.force_simulation
+        _session.draco = _session._build_draco_controls()
         _session._observer_latitude = settings.site_latitude
         _session._observer_longitude = settings.site_longitude
         _session._ws_client.set_client_id(resolve_ws_client_id(settings))

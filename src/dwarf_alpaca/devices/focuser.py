@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from .. import __version__
+from ..device_profile import get_active_device_profile
 from ..dwarf.session import get_session
 from .utils import alpaca_response, bind_request_context, resolve_parameter
 
@@ -28,12 +29,12 @@ state = FocuserState()
 
 @router.get("/description")
 def get_description():
-    return alpaca_response(value="DWARF 3 Focuser")
+    return alpaca_response(value=f"{get_active_device_profile().display_name} Focuser")
 
 
 @router.get("/name")
 def get_name():
-    return alpaca_response(value="DWARF 3 Focuser")
+    return alpaca_response(value=f"{get_active_device_profile().display_name} Focuser")
 
 
 @router.get("/driverversion")
@@ -48,7 +49,7 @@ def get_interface_version():
 
 @router.get("/driverinfo")
 def get_driver_info():
-    return alpaca_response(value="DWARF 3 focuser controller")
+    return alpaca_response(value=f"{get_active_device_profile().display_name} focuser controller")
 
 
 @router.get("/absolute")

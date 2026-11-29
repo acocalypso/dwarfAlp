@@ -12,7 +12,7 @@
 
 dwarfAlp makes a DWARFLAB telescope available to astronomy software through
 ASCOM Alpaca. It is intended primarily for Windows users who want to control a
-DWARF 2, DWARF 3, or DWARF mini from NINA, while keeping the DWARF protocol and
+DWARF 2, DWARF 3, DWARF mini, or DWARF Draco (Standard and SHO) from NINA, while keeping the DWARF protocol and
 network handling inside one Control Center application.
 
 ## Project status
@@ -26,6 +26,11 @@ Start with an attended, short test exposure before using an automated sequence.
 | DWARF 2 | Implemented | Implemented | Implemented | Not present | Automated tests; current hardware not physically verified |
 | DWARF 3 | Implemented | Implemented | Implemented | Implemented | Automated tests and physical camera, focuser, filter, slew, and NINA capture tests |
 | DWARF mini | Implemented | Implemented | Implemented | Implemented | Automated tests and physical camera/filter capture tests |
+| Draco Standard / SHO | Implemented | Implemented | Implemented | Implemented (Astro/HO, SHO adds SO) | Draco SHO 1.1.0.134: camera, filters, focuser, axis moves, rotator, dew heater and cooling |
+
+The Draco additionally exposes a **Rotator** (camera roll, for framing) and a
+**Switch** with the dew heater and sensor cooling; camera `CoolerOn` also controls
+the cooling. See the [Draco guide](docs/user-guide/draco.md).
 
 All three profiles use the shared V3 protocol family. “Automated tests” means
 simulation and protocol mocks, not certification against every firmware version.
@@ -34,7 +39,8 @@ See [device support](docs/user-guide/device-models.md) for details.
 ## Features
 
 - ASCOM Alpaca telescope, camera, and focuser devices
-- Model-aware filter wheel support for DWARF 3 and DWARF mini
+- Model-aware filter wheel support for DWARF 3, DWARF mini, and Draco
+- Draco rotator (framing), dew heater, and sensor cooling control
 - NINA discovery, connection, slewing, focusing, and FITS capture
 - Windows Control Center with model, address, location, and server settings
 - Wi-Fi onboarding through BLE provisioning
@@ -90,6 +96,7 @@ NINA normally. See [simulation mode](docs/getting-started/simulation.md).
 - [Documentation home](docs/README.md)
 - [Installation](docs/getting-started/installation.md) and [first run](docs/getting-started/first-run.md)
 - [NINA setup](docs/user-guide/nina.md)
+- [DWARF Draco guide](docs/user-guide/draco.md)
 - [Configuration reference](docs/user-guide/configuration.md)
 - [Capture behavior](docs/user-guide/capture.md)
 - [Troubleshooting](docs/user-guide/troubleshooting.md)
@@ -105,6 +112,8 @@ NINA normally. See [simulation mode](docs/getting-started/simulation.md).
 - Graceful `StopExposure` is not advertised because distinct firmware behavior is
   unproven. The astronomy workflow supports abort.
 - DWARF 2 has no built-in filter wheel and does not expose one through Alpaca.
+- Draco: GoTo, calibration and long exposures still need a night-sky verification;
+  the rotator covers 180 degrees, so set NINA's rotator range type to *Half*.
 
 ## Contributing
 

@@ -15,7 +15,7 @@ from fastapi.responses import Response
 from websockets.exceptions import ConnectionClosed
 
 from .. import __version__
-from ..device_profile import get_active_device_profile
+from ..device_profile import bayer_offsets, get_active_device_profile
 from ..dwarf.session import (
     CaptureBusyError,
     CaptureConfigurationError,
@@ -463,12 +463,12 @@ def get_max_adu():
 
 @router.get("/bayeroffsetx")
 def get_bayer_offset_x():
-    return alpaca_response(value=0)
+    return alpaca_response(value=bayer_offsets(get_active_device_profile())[0])
 
 
 @router.get("/bayeroffsety")
 def get_bayer_offset_y():
-    return alpaca_response(value=0)
+    return alpaca_response(value=bayer_offsets(get_active_device_profile())[1])
 
 
 @router.get("/ccdtemperature")
@@ -476,25 +476,50 @@ async def get_ccd_temperature():
     session = await get_session()
     runtime = session.camera_state
     temperature = runtime.temperature_c
+    if session.draco is not None and session.draco.state.tele_cmos_temperature_c is not None:
+        temperature = session.draco.state.tele_cmos_temperature_c
     if temperature is not None:
         state.ccd_temperature = float(temperature)
     return alpaca_response(value=state.ccd_temperature)
 
 
 @router.get("/cooleron")
-def get_cooler_on():
-    return alpaca_response(value=False)
+async def get_cooler_on():
+    session = await get_session()
+    draco = session.draco
+    if draco is None:
+        return alpaca_response(value=False)
+    # Draco: CoolerOn mirrors the firmware's automatic sensor cooling switch.
+    return alpaca_response(value=bool(draco.state.auto_cooling_on))
 
 
 @router.put("/cooleron")
-def set_cooler_on(CoolerOn: bool = Query(..., alias="CoolerOn")):
-    if CoolerOn:
-        raise HTTPException(status_code=400, detail="Cooler control not supported")
+async def set_cooler_on(
+    request: Request,
+    CoolerOn_query: bool | None = Query(None, alias="CoolerOn"),
+):
+    value = await resolve_parameter(request, "CoolerOn", bool, CoolerOn_query)
+    session = await get_session()
+    draco = session.draco
+    if draco is None:
+        if value:
+            raise HTTPException(status_code=400, detail="Cooler control not supported")
+        return alpaca_response()
+    try:
+        await draco.set_auto_cooling(bool(value))
+    except Exception as exc:  # pragma: no cover - hardware dependent
+        logger.warning("alpaca.camera.cooler_set_failed", on=bool(value), error=str(exc))
+        return alpaca_response(error_number=0x500, error_message=str(exc))
     return alpaca_response()
 
 
 @router.get("/coolerpower")
 def get_cooler_power():
+    if get_active_device_profile().has_cooler:
+        # The Draco only reports cooling on/off, not a power level.
+        return alpaca_response(
+            error_number=_NOT_IMPLEMENTED, error_message="Cooler power is not reported"
+        )
     return alpaca_response(value=0.0)
 
 
@@ -858,9 +883,9 @@ async def get_image_bytes():
         "Rank": processed_image.ndim,
         "Dim1": width,
         "Dim2": height,
-        "BayerOffsetX": 0,
-        "BayerOffsetY": 0,
-        "BayerPattern": "RGGB",
+        "BayerOffsetX": bayer_offsets(get_active_device_profile())[0],
+        "BayerOffsetY": bayer_offsets(get_active_device_profile())[1],
+        "BayerPattern": get_active_device_profile().camera.bayer_pattern,
         "SourceFormat": runtime.source_format,
         "SourceBitDepth": runtime.source_bit_depth,
     }

@@ -1,5 +1,23 @@
 # Investigation journal
 
+## 2026-11-29
+
+- First hardware session with a Draco SHO Edition (application 1.1.0.134, system
+  20261111a, WebSocket major/minor 2/10 in `getDefaultParamsConfig`, device id 6).
+- BLE: the SHO advertises `000DAF07-…`; the app's UUID table is indexed by
+  `DeviceType` ordinal (DAF6 = Draco Standard, 000DAF07 = Draco SHO).
+- Raw capture folders are `Draco_RAW_TELE_…`; each frame is stored fused plus as
+  unfused `_HCG` / `_LCG` channels (`shotsInfo.json`: `dcgUnfused: true`). FITS:
+  4096 x 3072, `XPIXSZ` 2.394, `BAYERPAT` BGGR, `ROLLPOS` = roll motor angle.
+- Module 18 (`MODULE_DEVICE`): 17000 lens defog and 17001 auto cooling take
+  `state` 0/1, answer `ComResponse`, and broadcast 15301 / 15302.
+- Step motor 0 is the camera roll axis: 14011 reads its angle, 14001 `RUN_TO`
+  moves it (about 1.5 deg/s) and answers when done. A 400 degree target was
+  accepted, so the firmware has no range check. Motors 1/2 answer 14011 with -14520.
+- Filter changes via param 16703 take 1–2 s on the physical wheel (DWARF 3: instant).
+- `ReqGotoDSO` with `rotation` answered `CODE_ASTRO_GOTO_FAILED` in daylight without
+  calibration; GoTo rotation remains to be checked under the sky.
+
 ## 2026-11-26
 
 - Acquired Draco application OTA 1.1.0.134 and prerequisite system OTA

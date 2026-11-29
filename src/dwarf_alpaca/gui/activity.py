@@ -45,7 +45,13 @@ COLORS = {
     DELETE: "#6a1b9a",
 }
 
-MODEL_NAMES = {"dwarf3": "DWARF 3", "dwarf2": "DWARF 2", "dwarfmini": "DWARF mini"}
+MODEL_NAMES = {
+    "dwarf3": "DWARF 3",
+    "dwarf2": "DWARF 2",
+    "dwarfmini": "DWARF mini",
+    "draco": "DWARF Draco",
+    "dracosho": "DWARF Draco SHO",
+}
 
 SESSION_END_REASONS = {
     "settings_changed_or_not_running": "exposure, gain, filter or binning changed",
