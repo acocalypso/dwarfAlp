@@ -2072,6 +2072,12 @@ class DwarfSession:
 
     async def _request_temperature_update(self) -> None:
         if self._uses_v3_protocol():
+            if self.draco is not None:
+                # The Draco only pushes CMOS temperature notifications while
+                # the camera stream runs; re-read the 16405 task-center
+                # snapshot, which carries the tele sensor temperature.
+                await self._refresh_v3_device_state()
+                logger.debug("dwarf.temperature.refresh_requested", source="v3_device_state")
             return
         await self._ensure_ws()
         request = ReqGetSystemWorkingState()

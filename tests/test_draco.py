@@ -240,3 +240,43 @@ def test_draco_notifications_update_defog_cooling_and_tele_temperature():
     assert session.draco.state.auto_cooling_on is False
     assert session.draco.state.tele_cmos_temperature_c == 17.0
     assert session.camera_state.temperature_c == 17.0
+
+
+def test_draco_ccd_temperature_reports_value_not_set_until_read():
+    import asyncio
+
+    from dwarf_alpaca.dwarf.session import get_session
+
+    client = _client()
+    session = asyncio.run(get_session())
+    assert session.draco is not None
+    session.draco.state.tele_cmos_temperature_c = None
+
+    body = client.get("/api/v1/camera/0/ccdtemperature").json()
+    assert body["ErrorNumber"] == 0x402
+    assert "Value" not in body
+
+    session.draco.record_tele_cmos_temperature(18.0)
+    body = client.get("/api/v1/camera/0/ccdtemperature").json()
+    assert body["ErrorNumber"] == 0
+    assert body["Value"] == pytest.approx(18.0)
+
+
+def test_draco_stale_temperature_rereads_device_state_snapshot(monkeypatch):
+    import asyncio
+
+    session = DwarfSession(Settings(force_simulation=True, dwarf_device_model="draco"))
+    assert session.draco is not None
+    calls = []
+
+    async def fake_refresh():
+        calls.append(True)
+        session.draco.record_tele_cmos_temperature(19.0)
+        return {"cmos_temperature": 19}
+
+    monkeypatch.setattr(session, "_uses_v3_protocol", lambda: True)
+    monkeypatch.setattr(session, "_refresh_v3_device_state", fake_refresh)
+
+    asyncio.run(session._request_temperature_update())
+    assert calls == [True]
+    assert session.draco.state.tele_cmos_temperature_c == 19.0

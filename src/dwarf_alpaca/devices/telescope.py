@@ -626,7 +626,8 @@ def get_axis_rates(Axis: int):
     if Axis not in {0, 1, 2}:
         raise HTTPException(status_code=400, detail="Invalid axis")
     if Axis in {0, 1}:
-        rates = [{"Minimum": -4.0, "Maximum": 4.0}]
+        # ASCOM AxisRates are magnitudes; the sign of MoveAxis' Rate sets direction.
+        rates = [{"Minimum": 0.0, "Maximum": _MAX_MANUAL_AXIS_RATE}]
     else:
         rates = [{"Minimum": 0.0, "Maximum": 0.0}]
     return alpaca_response(value=rates)

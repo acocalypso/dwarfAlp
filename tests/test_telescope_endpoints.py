@@ -77,7 +77,7 @@ def test_axis_rates_endpoint_returns_ranges():
     assert resp.status_code == 200
     rates = _value(resp)
     assert isinstance(rates, list)
-    assert rates[0]["Minimum"] == -4.0
+    assert rates[0]["Minimum"] == 0.0
     assert rates[0]["Maximum"] == 4.0
 
     resp = client.get("/api/v1/telescope/0/axisrates/2")
@@ -89,7 +89,7 @@ def test_axis_rates_endpoint_returns_ranges():
     resp = client.get("/api/v1/telescope/0/axisrates", params={"Axis": 1})
     assert resp.status_code == 200
     rates = _value(resp)
-    assert rates[0]["Minimum"] == -4.0
+    assert rates[0]["Minimum"] == 0.0
     assert rates[0]["Maximum"] == 4.0
 
 

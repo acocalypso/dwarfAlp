@@ -476,8 +476,14 @@ async def get_ccd_temperature():
     session = await get_session()
     runtime = session.camera_state
     temperature = runtime.temperature_c
-    if session.draco is not None and session.draco.state.tele_cmos_temperature_c is not None:
+    if session.draco is not None:
         temperature = session.draco.state.tele_cmos_temperature_c
+        if temperature is None:
+            # No tele sensor reading yet: report it instead of the 25.0 default.
+            return alpaca_response(
+                error_number=0x402,
+                error_message="Sensor temperature not yet reported by the Draco",
+            )
     if temperature is not None:
         state.ccd_temperature = float(temperature)
     return alpaca_response(value=state.ccd_temperature)
