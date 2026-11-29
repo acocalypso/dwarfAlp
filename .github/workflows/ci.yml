@@ -14,9 +14,15 @@ concurrency:
 
 jobs:
   validate:
-    runs-on: windows-latest
+    name: Validate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
     env:
       PYTHONUTF8: "1"
+      QT_QPA_PLATFORM: ${{ runner.os == 'macOS' && 'offscreen' || '' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v6

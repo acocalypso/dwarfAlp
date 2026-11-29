@@ -13,3 +13,8 @@
 *.ico binary
 *.jpg binary
 *.png binary
+
+*.icns binary
+*.command text eol=lf
+*.plist text eol=lf
+*.spec text eol=lf

@@ -15,7 +15,8 @@ Start dwarfAlp -> confirm server -> open NINA -> scan Alpaca devices
 3. Open NINA and the equipment options for the profile you want to use.
 4. Scan for ASCOM Alpaca devices. Select the entries named for your DWARF model and
    server address.
-5. If discovery is blocked, add the devices using the Windows PC address and port
+5. If discovery is blocked, add the devices using the address of the computer running
+   dwarfAlp (the Windows PC, or the Mac when dwarfAlp runs on macOS) and port
    `11111`, not the telescope's own IP. See [troubleshooting](troubleshooting.md).
 
 ## Add equipment
