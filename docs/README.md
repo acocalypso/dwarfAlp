@@ -7,6 +7,7 @@ is the shortest project overview.
 
 - [Install dwarfAlp](getting-started/installation.md)
 - [Complete the first run](getting-started/first-run.md)
+- [Install and run on macOS](getting-started/macos.md)
 - [Use the Windows Control Center](getting-started/windows-gui.md)
 - [Test without hardware](getting-started/simulation.md)
 - [Connect NINA](user-guide/nina.md)
@@ -25,7 +26,7 @@ is the shortest project overview.
 - [Testing and hardware-test safety](development/testing.md)
 - [Architecture](development/architecture.md)
 - [Protobuf generation](development/protobuf.md)
-- [Windows releases and GitHub Pages](development/releases.md)
+- [Windows and macOS releases and GitHub Pages](development/releases.md)
 - [Contributing](../CONTRIBUTING.md)
 
 ## Protocol researchers

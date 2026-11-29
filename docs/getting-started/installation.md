@@ -24,6 +24,12 @@ Python is not required for that route.
 Runtime state and logs are created under `var` beside the executable. Keep that folder
 writable. Continue with [first run](first-run.md).
 
+## macOS release
+
+Download the `.dmg` for your Mac from the same release page and drag **dwarfAlp** to
+**Applications**. The [macOS guide](macos.md) covers the first start, the permission
+prompts, where files are kept, and building the app yourself.
+
 ## Install from source
 
 This route is useful for contributors and platforms without a packaged application.

@@ -13,9 +13,12 @@ uv run dwarf-alpaca serve
 
 In the desktop app, every option on the **Settings** and **Capture** tabs can be
 stored with
-**File → Save settings profile** (`Ctrl+S`). It writes `dwarf-alpaca.yaml` in the
-folder the app is started from (next to the executable for packaged builds), and
-that file is loaded automatically at start-up. The **Capture** tab holds the
+**File → Save settings profile** (`Ctrl+S`, `⌘S` on macOS). It writes
+`dwarf-alpaca.yaml` in the folder the app is started from (next to the executable for
+the packaged Windows build, `~/Library/Application Support/dwarfAlp` for the macOS
+app), and that file is loaded automatically at start-up. In the packaged apps a
+relative `state_directory` and the `.env` file are resolved against that same folder;
+`DWARF_ALPACA_DATA_DIR` moves it. The **Capture** tab holds the
 continuous-session and session-deletion options.
 
 > **Disclaimer.** The DWARF 3 changes on this branch (continuous session, full

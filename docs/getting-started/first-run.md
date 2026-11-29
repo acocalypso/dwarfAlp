@@ -5,7 +5,7 @@ the telescope. Then switch to the physical device.
 
 ## 1. Verify with simulation
 
-1. Start `DwarfAlpacaGUI.exe`.
+1. Start `DwarfAlpacaGUI.exe` (Windows) or **dwarfAlp** (macOS).
 2. Open **Settings** and enable **Force simulation mode**.
 3. Leave the HTTP port at `11111` and select **Start server**.
 4. Open <http://127.0.0.1:11111/management/apiversions>. A JSON response confirms

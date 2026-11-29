@@ -23,6 +23,12 @@ before sharing a report.
 | Calibration runs until timeout | Poor solve conditions, inaccurate coordinates, missing autofocus completion, or wrong workflow | Inspect autofocus, `11013`, solve-attempt, `15256`, and final calibration trace events | Verify coordinates and visible stars, focus first, select a real target in NINA, and allow multiple attempts |
 | GUI executable does not open | Blocked download, unwritable folder, or packaging/runtime error | Check Windows Security and `var/logs`; developers can inspect `build/DwarfAlpacaGUI/warn-DwarfAlpacaGUI.txt` | Re-download from Releases, use a writable folder, allow the file, or report the sanitized startup log |
 
+| macOS app does not open | Gatekeeper blocks a downloaded, non-notarized build | Look for the dwarfAlp message under **System Settings → Privacy & Security** | Choose **Open Anyway**, or build the app locally; see the [macOS guide](../getting-started/macos.md) |
+| macOS: no devices or no discovery | Local Network, firewall, or Bluetooth permission was declined | Check **Privacy & Security → Local Network** and **Bluetooth**, and the firewall options | Enable dwarfAlp there and restart the server |
+
+On macOS the logs are under `~/Library/Application Support/dwarfAlp/var/logs`
+(**File → Open data folder**).
+
 ## Useful connectivity checks
 
 Replace the addresses with the Windows PC and DWARF addresses respectively:

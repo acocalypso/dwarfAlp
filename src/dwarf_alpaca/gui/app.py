@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 import logging
+import os
 import sys
 import time
 from collections import OrderedDict
@@ -12,8 +13,17 @@ from typing import Optional
 import httpx
 import structlog
 import yaml
-from PySide6.QtCore import QLockFile, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence, QPalette, QPixmap, QTextCursor
+from PySide6.QtCore import QLockFile, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import (
+    QAction,
+    QColor,
+    QDesktopServices,
+    QIcon,
+    QKeySequence,
+    QPalette,
+    QPixmap,
+    QTextCursor,
+)
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QApplication,
@@ -55,6 +65,7 @@ from ..config.settings import Settings, load_settings, normalize_dwarf_device_mo
 from ..dwarf.ble_provisioner import DwarfBleProvisioner, ProvisioningError
 from ..dwarf.state import ConnectivityState, StateStore
 from ..provisioning.workflow import create_state_store, provision_sta
+from ..runtime_paths import app_data_directory, is_macos, resource_path
 from .activity import COLORS, ICONS, ActivityEntry, ActivityTranslator
 from .logging import ActivityLogHandler, QtLogHandler
 from .server import ServerService, ServerStatus
@@ -63,8 +74,12 @@ from .workers import AsyncWorker
 logger = logging.getLogger(__name__)
 
 
-APP_ICON_PATH = Path(__file__).resolve().parents[3] / "images" / "dwarfalplogo.ico"
-SPLASH_PATH = APP_ICON_PATH.with_name("splash.png")
+# Windows uses the multi-size .ico. On macOS the Dock icon comes from the bundle's
+# .icns; outside a bundle (running from source) the PNG is set instead.
+APP_ICON_PATH = resource_path(
+    "images", "dwarfalplogo.ico" if sys.platform == "win32" else "dwarfalplogo.png"
+)
+SPLASH_PATH = resource_path("images", "splash.png")
 
 
 def _configure_gui_structlog() -> None:
@@ -683,6 +698,9 @@ class ServerControlWidget(QGroupBox):
 
 
 def _load_app_icon() -> QIcon:
+    if is_macos() and getattr(sys, "frozen", False):
+        # Keep the bundle's .icns in the Dock; a window icon would replace it.
+        return QIcon()
     if APP_ICON_PATH.exists():
         return QIcon(str(APP_ICON_PATH))
     logger.warning("gui.icon.missing path=%s", APP_ICON_PATH)
@@ -690,13 +708,10 @@ def _load_app_icon() -> QIcon:
 
 
 def _resolve_state_directory(path: Path) -> Path:
+    path = path.expanduser()
     if path.is_absolute():
         return path
-    if getattr(sys, "frozen", False):
-        base = Path(sys.executable).resolve().parent
-    else:
-        base = Path.cwd()
-    return (base / path).resolve()
+    return (app_data_directory() / path).resolve()
 
 
 TESTED_ENVIRONMENT = (
@@ -877,13 +892,13 @@ PROFILE_KEYS: tuple[str, ...] = (
 
 
 def default_profile_path() -> Path:
-    """Profile loaded at start-up: next to the executable, or the working folder."""
+    """Profile loaded at start-up.
 
-    if getattr(sys, "frozen", False):
-        base = Path(sys.executable).resolve().parent
-    else:
-        base = Path.cwd()
-    return base / DEFAULT_PROFILE_NAME
+    Next to the executable on Windows, in ``~/Library/Application Support/dwarfAlp``
+    for the macOS app, or the working folder when running from source.
+    """
+
+    return app_data_directory() / DEFAULT_PROFILE_NAME
 
 
 def profile_data(settings: Settings) -> dict:
@@ -895,7 +910,7 @@ def write_profile(path: Path, settings: Settings) -> None:
     header = (
         "# dwarfAlp settings profile\n"
         "# Saved from File > Save settings profile. Loaded automatically at start-up\n"
-        f"# when named {DEFAULT_PROFILE_NAME} next to the app. Values here override .env.\n"
+        f"# when named {DEFAULT_PROFILE_NAME} in the app's data folder. Values here override .env.\n"
     )
     body = yaml.safe_dump(profile_data(settings), sort_keys=False, allow_unicode=True)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -1096,10 +1111,23 @@ class MainWindow(QMainWindow):
         reload_action.triggered.connect(lambda: self._load_settings(self._settings_path))
         menu.addAction(reload_action)
 
+        # The macOS app keeps its files in ~/Library/Application Support, which
+        # Finder hides by default, so offer a direct way to reach them.
+        menu.addSeparator()
+        data_folder_action = QAction("Open data folder", self)
+        data_folder_action.triggered.connect(self._open_data_folder)
+        menu.addAction(data_folder_action)
+
         help_menu = self.menuBar().addMenu("Help")
         about_action = QAction("About dwarfAlp", self)
         about_action.triggered.connect(self._show_about)
         help_menu.addAction(about_action)
+
+    def _open_data_folder(self) -> None:
+        folder = app_data_directory()
+        folder.mkdir(parents=True, exist_ok=True)
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
+            QMessageBox.information(self, "Data folder", str(folder))
 
     def _show_about(self) -> None:
         QMessageBox.about(
@@ -1117,7 +1145,7 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(
             self,
             "Select settings YAML",
-            str(self._settings_path.parent if self._settings_path else Path.cwd()),
+            str(self._settings_path.parent if self._settings_path else app_data_directory()),
             "YAML files (*.yaml *.yml)",
         )
         if path:
@@ -1770,6 +1798,10 @@ def _apply_field_style(app: QApplication) -> None:
     is kept.
     """
 
+    if is_macos():
+        # The native macOS style already frames its fields and follows the
+        # system light/dark appearance, so it is left untouched.
+        return
     available = {name.lower() for name in QStyleFactory.keys()}
     if "windowsvista" in available:
         app.setStyle("windowsvista")
@@ -1812,12 +1844,26 @@ QPushButton:disabled {
 """
 
 
+def _has_bootloader_splash() -> bool:
+    """True in the Windows one-file build; PyInstaller has no splash on macOS."""
+
+    if not os.environ.get("_PYI_SPLASH_IPC"):
+        return False
+    try:
+        import pyi_splash  # type: ignore[import-not-found]  # noqa: F401
+    except Exception:
+        return False
+    return True
+
+
 def _close_bootloader_splash() -> None:
     """Close the PyInstaller splash shown while the .exe unpacks."""
 
+    if not _has_bootloader_splash():
+        return
     try:
         import pyi_splash  # type: ignore[import-not-found]
-    except ImportError:
+    except Exception:
         return
     try:
         pyi_splash.close()
@@ -1862,8 +1908,8 @@ def main() -> None:
         sys.exit(0)
 
     splash: QSplashScreen | None = None
-    if not getattr(sys, "frozen", False) and SPLASH_PATH.exists():
-        # The frozen .exe shows the PyInstaller splash instead.
+    if not _has_bootloader_splash() and SPLASH_PATH.exists():
+        # The Windows .exe shows the PyInstaller splash instead.
         splash = QSplashScreen(QPixmap(str(SPLASH_PATH)))
         splash.show()
         app.processEvents()

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import socket
+import sys
 from dataclasses import dataclass
 from typing import Any
 
@@ -108,10 +109,21 @@ def _resolve_advertised_host(settings: Settings) -> str:
     return host
 
 
-def _resolve_discovery_interface(settings: Settings) -> str:
+def _resolve_discovery_interface(settings: Settings, platform: str | None = None) -> str:
+    """Return the local address the UDP discovery responder binds to.
+
+    Windows delivers broadcast datagrams to a socket bound to one adapter's
+    address, which keeps discovery on the advertised LAN adapter. macOS and
+    Linux only deliver broadcasts (255.255.255.255 or the subnet broadcast
+    address) to a socket bound to the wildcard address, so binding to the LAN
+    address there would make the server invisible to Alpaca discovery.
+    """
+
     configured = settings.discovery_interface.strip()
     if configured not in {"", "0.0.0.0", "::"}:
         return configured
+    if (platform or sys.platform) != "win32":
+        return "0.0.0.0"
     return _resolve_advertised_host(settings)
 
 

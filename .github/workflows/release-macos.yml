@@ -1,0 +1,120 @@
+name: Build and release macOS app
+
+run-name: macOS release ${{ github.ref_type == 'tag' && github.ref_name || 'version from pyproject.toml' }}
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: "Mark this release as a pre-release"
+        required: false
+        default: false
+        type: boolean
+      publish:
+        description: "Attach the disk images to the GitHub release"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macos-release-${{ github.ref }}-${{ matrix.arch }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest # Apple silicon
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    env:
+      PYTHONUTF8: "1"
+      QT_QPA_PLATFORM: offscreen
+      MANUAL_PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease || false }}
+      PUBLISH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          enable-cache: true
+          prune-cache: true
+
+      - name: Read project version
+        id: version
+        run: |
+          project_version="$(python -c "import pathlib, tomllib; print(tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version'])")"
+          if ! [[ "$project_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Project version '$project_version' must use a version such as 0.1.0 or 0.1.0-rc.1." >&2
+            exit 1
+          fi
+          release_tag="v${project_version}"
+          if [[ "${{ github.ref_type }}" == "tag" && "${{ github.ref_name }}" != "$release_tag" ]]; then
+            echo "Git tag '${{ github.ref_name }}' does not match pyproject.toml version '$release_tag'." >&2
+            exit 1
+          fi
+          echo "PROJECT_VERSION=$project_version" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$release_tag" >> "$GITHUB_ENV"
+          echo "version=$project_version" >> "$GITHUB_OUTPUT"
+
+      - name: Build, test, and package
+        run: scripts/build_macos.sh --test
+
+      - name: Prepare release assets
+        id: assets
+        run: |
+          dmg="dist/dwarfAlp-${PROJECT_VERSION}-macos-$(uname -m).dmg"
+          sums="dist/SHA256SUMS-macos-$(uname -m).txt"
+          test -f "$dmg"
+          test -f "$sums"
+          echo "dmg=$dmg" >> "$GITHUB_OUTPUT"
+          echo "sums=$sums" >> "$GITHUB_OUTPUT"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dwarfAlp-${{ steps.version.outputs.version }}-macos-${{ matrix.arch }}
+          path: |
+            ${{ steps.assets.outputs.dmg }}
+            ${{ steps.assets.outputs.sums }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach to GitHub release
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The Windows workflow may create the same release at the same time.
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            flags=(--title "dwarfAlp $RELEASE_TAG" --generate-notes --target "$GITHUB_SHA")
+            if [[ "$MANUAL_PRERELEASE" == "true" || "$RELEASE_TAG" == *-* ]]; then
+              flags+=(--prerelease)
+            fi
+            gh release create "$RELEASE_TAG" "${flags[@]}" || gh release view "$RELEASE_TAG" >/dev/null
+          fi
+          gh release upload "$RELEASE_TAG" \
+            "${{ steps.assets.outputs.dmg }}#macOS ${{ matrix.arch }} disk image" \
+            "${{ steps.assets.outputs.sums }}#SHA-256 checksum (macOS ${{ matrix.arch }})" \
+            --clobber

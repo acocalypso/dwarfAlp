@@ -11,9 +11,10 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 
 dwarfAlp makes a DWARFLAB telescope available to astronomy software through
-ASCOM Alpaca. It is intended primarily for Windows users who want to control a
+ASCOM Alpaca. It is intended primarily for users who want to control a
 DWARF 2, DWARF 3, or DWARF mini from NINA, while keeping the DWARF protocol and
-network handling inside one Control Center application.
+network handling inside one Control Center application. The Control Center runs on
+Windows and macOS.
 
 ## Project status
 
@@ -36,7 +37,7 @@ See [device support](docs/user-guide/device-models.md) for details.
 - ASCOM Alpaca telescope, camera, and focuser devices
 - Model-aware filter wheel support for DWARF 3 and DWARF mini
 - NINA discovery, connection, slewing, focusing, and FITS capture
-- Windows Control Center with model, address, location, and server settings
+- Windows and macOS Control Center with model, address, location, and server settings
 - Wi-Fi onboarding through BLE provisioning
 - Simulation mode for setup without hardware
 - Structured logs and a generated API/protocol reference
@@ -53,6 +54,19 @@ See [device support](docs/user-guide/device-models.md) for details.
 
 See the [Windows installation guide](docs/getting-started/installation.md) if you
 prefer to run from source or need release checksum instructions.
+
+### 1b. Or install on macOS
+
+1. Download `dwarfAlp-<version>-macos-arm64.dmg` (Apple silicon) or
+   `dwarfAlp-<version>-macos-x86_64.dmg` (Intel) from the
+   [latest GitHub release](https://github.com/acocalypso/dwarfAlp/releases/latest),
+   or build it with `scripts/build_macos.sh`.
+2. Drag **dwarfAlp** to **Applications** and open it. Downloaded releases are not
+   notarized, so approve the first start under **System Settings → Privacy & Security**.
+3. Allow the local-network, incoming-connection, and Bluetooth prompts.
+
+Settings and logs are kept in `~/Library/Application Support/dwarfAlp`. See the
+[macOS guide](docs/getting-started/macos.md).
 
 ### 2. Connect the DWARF
 
@@ -88,7 +102,7 @@ NINA normally. See [simulation mode](docs/getting-started/simulation.md).
 ## Documentation
 
 - [Documentation home](docs/README.md)
-- [Installation](docs/getting-started/installation.md) and [first run](docs/getting-started/first-run.md)
+- [Installation](docs/getting-started/installation.md), [macOS](docs/getting-started/macos.md), and [first run](docs/getting-started/first-run.md)
 - [NINA setup](docs/user-guide/nina.md)
 - [Configuration reference](docs/user-guide/configuration.md)
 - [Capture behavior](docs/user-guide/capture.md)

@@ -30,10 +30,28 @@ def test_discovery_payload_uses_mini_model_labels():
     assert all("DWARF mini" in device["DeviceName"] for device in payload["Devices"])
 
 
-def test_discovery_binds_to_advertised_lan_interface():
+def test_discovery_binds_to_advertised_lan_interface_on_windows():
     settings = Settings(
         discovery_interface="0.0.0.0",
         http_advertise_host="192.168.1.42",
     )
 
-    assert _resolve_discovery_interface(settings) == "192.168.1.42"
+    assert _resolve_discovery_interface(settings, platform="win32") == "192.168.1.42"
+
+
+def test_discovery_binds_to_wildcard_on_macos_and_linux():
+    # A socket bound to one adapter address receives no broadcasts on macOS/Linux.
+    settings = Settings(
+        discovery_interface="0.0.0.0",
+        http_advertise_host="192.168.1.42",
+    )
+
+    assert _resolve_discovery_interface(settings, platform="darwin") == "0.0.0.0"
+    assert _resolve_discovery_interface(settings, platform="linux") == "0.0.0.0"
+
+
+def test_discovery_respects_explicit_interface_on_every_platform():
+    settings = Settings(discovery_interface="10.0.0.5")
+
+    for platform in ("win32", "darwin", "linux"):
+        assert _resolve_discovery_interface(settings, platform=platform) == "10.0.0.5"
