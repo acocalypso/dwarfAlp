@@ -33,6 +33,7 @@ CAMERA_STATE_IDLE = 0
 CAMERA_STATE_EXPOSING = 2
 CAMERA_STATE_READOUT = 3
 CAMERA_STATE_READY = 4
+CAMERA_STATE_ERROR = 5
 
 SENSOR_TYPE_RGGB = 2
 
@@ -618,6 +619,8 @@ async def get_camera_state():
     runtime = session.camera_state
     if runtime.capture_phase == CapturePhase.READY and runtime.image is not None:
         return alpaca_response(value=CAMERA_STATE_READY)
+    if runtime.capture_phase == CapturePhase.FAILED:
+        return alpaca_response(value=CAMERA_STATE_ERROR)
     if runtime.capture_phase in {
         CapturePhase.PROCESSING,
         CapturePhase.TRANSFERRING,
@@ -822,6 +825,13 @@ async def get_image_ready():
     # Advertising ImageReady at that point lets clients consume the image and
     # immediately request another exposure while the capture task is still
     # cleaning up, which produces a misleading 409 "capture in progress".
+    if runtime.capture_phase == CapturePhase.FAILED:
+        # Report the failure so clients abort now instead of polling until
+        # their own timeout (NINA: exposure time + 60 s).
+        return alpaca_response(
+            error_number=0x500,
+            error_message=f"Exposure failed: {runtime.last_error or 'no image was produced'}",
+        )
     return alpaca_response(
         value=runtime.capture_phase == CapturePhase.READY and runtime.image is not None
     )

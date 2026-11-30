@@ -318,6 +318,11 @@ _V3_ASTRO_MODE_ID = 2
 # captures 1920x1080 frames into DWARF_RAW_TELE_Sun_* folders, so deep-sky
 # captures must use mode 2 to get native-resolution FITS.
 _V3_DSO_SHOOTING_MODE = 2
+# Undocumented code the Draco returns for a shooting-mode switch sent while it is
+# still leaving a capture; retried briefly before the start is failed.
+_V3_MODE_SWITCH_BUSY_CODE = -8
+_V3_MODE_SWITCH_BUSY_ATTEMPTS = 5
+_V3_MODE_SWITCH_BUSY_DELAY_S = 1.0
 # How long to wait for an immediate rejection of a one-click GOTO (11013).
 _ONE_CLICK_EARLY_REJECT_SECONDS = 1.5
 _V3_ASTRO_CAPTURE_MODE_ID = 11
@@ -1151,15 +1156,27 @@ class DwarfSession:
             return
 
         mode_switch = ReqSwitchShootingMode(mode=_V3_DSO_SHOOTING_MODE)
-        mode_response = await self._send_request(
-            _MODULE_DEVICE_CONFIG,
-            _CMD_TASK_SWITCH_SHOOTING_MODE,
-            mode_switch,
-            ResSwitchShootingMode,
-            timeout=8.0,
-        )
-        mode_code = int(getattr(mode_response, "code", protocol_pb2.OK))
-        mode = int(getattr(mode_response, "shooting_mode_id", 0))
+        for attempt in range(1, _V3_MODE_SWITCH_BUSY_ATTEMPTS + 1):
+            mode_response = await self._send_request(
+                _MODULE_DEVICE_CONFIG,
+                _CMD_TASK_SWITCH_SHOOTING_MODE,
+                mode_switch,
+                ResSwitchShootingMode,
+                timeout=8.0,
+            )
+            mode_code = int(getattr(mode_response, "code", protocol_pb2.OK))
+            mode = int(getattr(mode_response, "shooting_mode_id", 0))
+            if mode_code != _V3_MODE_SWITCH_BUSY_CODE or attempt == _V3_MODE_SWITCH_BUSY_ATTEMPTS:
+                break
+            # -8 (undocumented): the device is still leaving the previous
+            # capture; the same request succeeds once it has settled.
+            logger.info(
+                "dwarf.camera.astro_mode_switch_busy_retry",
+                attempt=attempt,
+                code=mode_code,
+                delay_s=_V3_MODE_SWITCH_BUSY_DELAY_S,
+            )
+            await asyncio.sleep(_V3_MODE_SWITCH_BUSY_DELAY_S)
         if mode_code != protocol_pb2.OK or mode != _V3_DSO_SHOOTING_MODE:
             raise CaptureConfigurationError(
                 f"{self.profile.display_name} did not select astronomy mode "
@@ -3702,6 +3719,9 @@ class DwarfSession:
         self.camera_state.connected = False
         self.camera_state.image = None
         self.camera_state.start_time = None
+        if self.camera_state.capture_phase == CapturePhase.FAILED:
+            # A reconnect starts clean instead of reporting CameraState Error.
+            self.camera_state.capture_phase = CapturePhase.IDLE
         if self.simulation:
             return
         if self._continuous is not None:
@@ -7222,6 +7242,13 @@ class DwarfSession:
             return
         if self._continuous is not None:
             return  # a new session already started and handled live view itself
+        task = self.camera_state.capture_task
+        if task is not None and not task.done():
+            # A new exposure is already starting: GoLive would hold the command
+            # lock while that start needs it (Draco answers the mode switch
+            # with -8 when it arrives mid-transition).
+            logger.info("dwarf.camera.go_live_after_session_skipped", reason="capture_pending")
+            return
         logger.info("dwarf.camera.go_live_after_session")
         await self._astro_go_live()
 
@@ -7253,7 +7280,9 @@ class DwarfSession:
             await self._stop_astro_capture(strict=strict)
             # The single-frame path returns to live view after each capture;
             # do the same once the DWARF has finished closing the session.
-            if not self.simulation:
+            # The Draco returns to live view by itself and never answers this
+            # GoLive (4 of 4 hardware attempts timed out), so skip it there.
+            if not self.simulation and self.draco is None:
                 go_live_task = asyncio.create_task(self._go_live_when_capture_stopped())
                 self._background_go_live_task = go_live_task
         if cont.folder and not self.simulation:
