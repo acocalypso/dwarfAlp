@@ -1,5 +1,16 @@
 # Investigation journal
 
+## 2026-11-30
+
+- Draco dual conversion gain, bright indoor scene at gain 0: HCG/LCG ratio 5.87
+  (p10–p90 5.80–5.95). The main FITS is a 12-bit blend (about 0.82 HCG + 0.20 scaled
+  LCG) that clips at 4092 with HCG; at 1 s it equals the clipped HCG while `_LCG`
+  still holds the highlights. A linear 16-bit merge would add about 2.5 stops. See the
+  [Draco guide](../user-guide/draco.md#dual-conversion-gain-measured-2026-11-30).
+- Frames whose on-device stacking fails are renamed `failed_…`; they are not deleted.
+- Once, right after a session ended, the Draco refused astronomy mode (code -8,
+  mode 0); the next start succeeded.
+
 ## 2026-11-29
 
 - First hardware session with a Draco SHO Edition (application 1.1.0.134, system

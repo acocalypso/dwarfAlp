@@ -34,6 +34,25 @@ frame (`…_16C.fits`) plus the unfused `…_HCG.fits` and `…_LCG.fits` channe
 delivers only the fused frame, which is the one carrying the selected filter.
 Capture folders are named `Draco_RAW_TELE_…` instead of `DWARF_RAW_TELE_…`.
 
+#### Dual conversion gain (measured 2026-11-30)
+
+Bright indoor test at gain 0 (black level 256, 12-bit):
+
+| Exposure | Main file | `_HCG` | `_LCG` |
+| --- | --- | --- | --- |
+| 0.2 s | median 3503, max 4092 | median 3496, max 4092 | median 812, max 928 |
+| 1 s | 4092 everywhere (clipped) | 4092 everywhere (clipped) | median 2912, max 3416 |
+
+- HCG / LCG signal ratio above black is **5.87** (p10–p90 5.80–5.95, 6.3 Mpx).
+- Below saturation the main file fits `0.82 x HCG + 0.20 x (LCG x 5.87)` to within
+  the noise: the firmware blends both channels but keeps a 12-bit result that clips
+  at 4092 together with HCG. At 1 s the main file equals the clipped HCG exactly,
+  although the LCG file still holds the highlights.
+- A linear merge (HCG below saturation, LCG x 5.87 above) would span up to about
+  (4092 - 256) x 5.87 + 256 ≈ 22,800 ADU, about 2.5 stops more than the 12-bit file.
+  dwarfAlp currently delivers the firmware's main file; an HDR merge would mean
+  downloading the `_HCG` and `_LCG` files as well.
+
 `CCDTemperature` is the tele sensor (CMOS) temperature; the Draco also reports wide
 and guide sensor temperatures, which are ignored for the imaging camera.
 
