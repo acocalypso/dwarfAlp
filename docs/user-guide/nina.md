@@ -42,7 +42,9 @@ Add and connect the devices in this order:
 
 Save the NINA equipment profile after every required device connects. Select **No
 Guider** unless a separate guider is actually present; dwarfAlp does not expose a
-guider.
+guider. A Draco guides by itself with its own guide camera; its guiding status is
+shown in the Control Center's **Draco guiding** tab (see the
+[Draco guide](draco.md#guiding)).
 
 ## First safe test
 

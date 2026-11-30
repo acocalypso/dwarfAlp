@@ -15,6 +15,7 @@ from . import __version__
 from .config.settings import Settings, normalize_dwarf_device_model
 from .device_profile import configure_device_profile, get_device_profile
 from .devices.camera import router as camera_router
+from .devices.draco_status import router as draco_status_router
 from .devices.filterwheel import preload_filters
 from .devices.filterwheel import router as filterwheel_router
 from .devices.focuser import router as focuser_router
@@ -138,6 +139,8 @@ def build_app(settings: Settings) -> FastAPI:
         app.include_router(rotator_router, prefix="/api/v1/rotator/0")
     if profile.has_dew_heater or profile.has_cooler:
         app.include_router(switch_router, prefix="/api/v1/switch/0")
+    if profile.is_draco:
+        app.include_router(draco_status_router, prefix="/dwarf/v1/draco")
     app.add_middleware(AccessLogMiddleware)
 
     return app

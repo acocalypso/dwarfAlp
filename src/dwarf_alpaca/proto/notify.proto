@@ -517,3 +517,20 @@ message LensDefog {
 message AutoCooling {
     int32 state = 1;
 }
+
+// Draco on-device guiding status (DWARFLAB app 3.4.5, NotifyProto.AstroGuideStatus).
+enum AstroGuideStatus {
+    ASTRO_GUIDE_STATUS_SELECTING = 0;
+    ASTRO_GUIDE_STATUS_GUIDING = 1;
+    ASTRO_GUIDE_STATUS_PROTECTING = 2;
+    ASTRO_GUIDE_STATUS_STAR_LOST = 3;
+    ASTRO_GUIDE_STATUS_DITHERING = 4;
+    ASTRO_GUIDE_STATUS_CAPTURING_DARK = 5;
+    ASTRO_GUIDE_STATUS_IDLE = 6;
+    ASTRO_GUIDE_STATUS_PAUSED = 7;
+}
+
+// Notification 15312 and ResGetDeviceStateInfo.astro_state_info.astro_guide_state.
+message AstroGuideState {
+    AstroGuideStatus state = 1;
+}

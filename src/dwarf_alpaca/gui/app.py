@@ -56,6 +56,7 @@ from ..dwarf.ble_provisioner import DwarfBleProvisioner, ProvisioningError
 from ..dwarf.state import ConnectivityState, StateStore
 from ..provisioning.workflow import create_state_store, provision_sta
 from .activity import COLORS, ICONS, ActivityEntry, ActivityTranslator
+from .guiding import DracoGuidingWidget
 from .logging import ActivityLogHandler, QtLogHandler
 from .server import ServerService, ServerStatus
 from .workers import AsyncWorker
@@ -972,6 +973,8 @@ class MainWindow(QMainWindow):
         self.capture_widget = CaptureOptionsWidget()
         self.provisioning_widget = ProvisioningWidget()
         self.server_widget = ServerControlWidget()
+        self.guiding_widget = DracoGuidingWidget()
+        self._running_port: Optional[int] = None
         self._connectivity_summary: str = ""
         self._saved_credentials: OrderedDict[str, str] = OrderedDict()
         self._latest_state: Optional[ConnectivityState] = None
@@ -1002,6 +1005,7 @@ class MainWindow(QMainWindow):
         capture_layout.addWidget(self.capture_widget)
         capture_layout.addStretch(1)
         tabs.addTab(capture_page, "Capture")
+        tabs.addTab(self.guiding_widget, "Draco guiding")
         upper_layout.addWidget(tabs, 2)
         self.help_panel = QLabel()
         self.help_panel.setWordWrap(True)
@@ -1082,6 +1086,18 @@ class MainWindow(QMainWindow):
                 "<br/><br/><b>DWARF lights</b>: turn the ring light and the battery"
                 " indicator off when dwarfAlp connects (start the server again after a"
                 " change). They stay off; the DWARFLAB app can turn them on again.",
+            ),
+            4: (
+                "Draco guiding",
+                "<b>Draco guiding tab</b><br/>The Draco guides by itself with its guide"
+                " camera while it captures; NINA needs no guider (choose “No Guider”)."
+                "<br/><br/>This tab shows the guiding status the Draco reports: guiding,"
+                " selecting a guide star, dithering, star lost and so on, as a timeline"
+                " with the share of time spent guiding and the number of lost stars and"
+                " dithers. The firmware sends no RA/Dec error values, so there is no"
+                " PHD2-style error graph."
+                "<br/><br/>The history lives in the running server; <b>Clear history</b>"
+                " starts it again, and stopping the server discards it.",
             ),
         }
         self._refresh_state()
@@ -1749,6 +1765,7 @@ class MainWindow(QMainWindow):
         self._refresh_activity_status()
         try:
             self.server_service.start(settings)
+            self._running_port = int(settings.http_port)
         except Exception as exc:
             self._handle_worker_error(exc, "Unable to start server")
             self._pending_start = None
@@ -1769,6 +1786,11 @@ class MainWindow(QMainWindow):
             for entry in self.activity_translator.server_stopped(time.time()):
                 self.activity_console.append_entry(entry)
             self._refresh_activity_status()
+        if status.running and self._running_port is not None:
+            if self.guiding_widget._url is None:
+                self.guiding_widget.set_endpoint(f"http://127.0.0.1:{self._running_port}")
+        elif not status.running:
+            self.guiding_widget.set_endpoint(None)
         if status.running:
             self.server_widget.set_master_lock_status(status.has_master_lock)
             self.server_widget.set_battery_status(status.battery_percent)

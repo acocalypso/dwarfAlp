@@ -1,6 +1,6 @@
 # DWARF Draco (Standard and SHO Edition)
 
-dwarfAlp supports both Draco editions (since 0.3.0; optional HDR merge since 0.3.1). They share optics, camera, mount and
+dwarfAlp supports both Draco editions (since 0.3.0; optional HDR merge since 0.3.1, guiding status tab since 0.3.2). They share optics, camera, mount and
 protocol and differ only in the filter wheel, so dwarfAlp has two profiles:
 
 | Profile id | Edition | Filter wheel in Alpaca | BLE service UUID |
@@ -119,6 +119,42 @@ app's combined SHO mode (alternating captures through HO and SO); neither is a
 single filter, so neither is offered to Alpaca clients. A filter change turns the
 physical wheel and is confirmed by the Draco in about 1–2 s.
 
+### Guiding
+
+The Draco guides by itself with its monochrome guide camera while it captures in its
+astro workflow. NINA needs no guider: choose **No Guider**. dwarfAlp does not expose
+the guide camera as an Alpaca device.
+
+The firmware reports only the guiding **status**, not RA/Dec errors, so a PHD2-style
+error graph is not possible. Analysis of the DWARFLAB 3.4.5 Android app (2026-11-30):
+
+| Source | Content |
+| --- | --- |
+| Notification 15312 `CMD_NOTIFY_STATE_ASTRO_GUIDE` | `AstroGuideState { state }` |
+| Snapshot 16405, field 12 `astro_state_info` | `AstroStateInfo { astro_guide_state }` |
+
+| Status | Meaning |
+| :---: | --- |
+| 0 | Selecting guide star |
+| 1 | Guiding |
+| 2 | Protecting |
+| 3 | Star lost |
+| 4 | Dithering |
+| 5 | Capturing guide dark |
+| 6 | Idle |
+| 7 | Paused |
+
+The app itself shows only this status. The app also registers guide-camera exposure
+and gain (16900–16903) and guide-focus commands; dwarfAlp does not use them. The
+system OTA package (`draco-sys-ota-prd-v20261111a.pkg`) is AES-256-GCM encrypted
+with a device-bound key, so the firmware could not be inspected for further guide data.
+
+The Control Center's **Draco guiding** tab shows the current status, a timeline with
+one lane per status, the share of time spent guiding, and the number of lost stars
+and dithers. The Activity log reports a lost and a recovered guide star. The history
+is kept by the running server and can be read by other tools at
+`GET /dwarf/v1/draco/guiding` (`POST /dwarf/v1/draco/guiding/reset` clears it).
+
 ## Verification (2026-11-29)
 
 Tested on a Draco SHO Edition, application firmware 1.1.0.134, system 20261111a:
@@ -135,5 +171,6 @@ Tested on a Draco SHO Edition, application firmware 1.1.0.134, system 20261111a:
 
 Not yet verified under the night sky: the Draco's plate-solving calibration and
 GoTo (daylight calibration fails as expected, `CODE_ASTRO_GOTO_FAILED`), long
-exposures, and NINA autofocus. The roll axis was moved between 92° and 126° only;
+exposures, NINA autofocus, and the guiding status messages (decoded from the app,
+not yet received from the device). The roll axis was moved between 92° and 126° only;
 the 0–180° envelope ends have not been driven.

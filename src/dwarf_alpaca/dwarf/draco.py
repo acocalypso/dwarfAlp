@@ -36,7 +36,8 @@ from ..proto.motor_control_pb2 import (
     ResMotor,
     ResMotorPosition,
 )
-from ..proto.notify_pb2 import AutoCooling, LensDefog
+from ..proto.notify_pb2 import AstroGuideState, AutoCooling, LensDefog
+from . import draco_guiding
 from .ws_client import DwarfCommandError
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -51,6 +52,7 @@ CMD_DEVICE_LENS_DEFOG = int(protocol_pb2.DwarfCMD.CMD_DEVICE_LENS_DEFOG)
 CMD_DEVICE_AUTO_COOLING = int(protocol_pb2.DwarfCMD.CMD_DEVICE_AUTO_COOLING)
 CMD_NOTIFY_LENS_DEFOG_STATE = int(protocol_pb2.DwarfCMD.CMD_NOTIFY_LENS_DEFOG_STATE)
 CMD_NOTIFY_AUTO_COOLING_STATE = int(protocol_pb2.DwarfCMD.CMD_NOTIFY_AUTO_COOLING_STATE)
+CMD_NOTIFY_STATE_ASTRO_GUIDE = int(protocol_pb2.DwarfCMD.CMD_NOTIFY_STATE_ASTRO_GUIDE)
 CMD_STEP_MOTOR_RUN_TO = int(protocol_pb2.DwarfCMD.CMD_STEP_MOTOR_RUN_TO)
 CMD_STEP_MOTOR_STOP = int(protocol_pb2.DwarfCMD.CMD_STEP_MOTOR_STOP)
 CMD_STEP_MOTOR_GET_POSITION = int(protocol_pb2.DwarfCMD.CMD_STEP_MOTOR_GET_POSITION)
@@ -98,6 +100,7 @@ class DracoControls:
         self.roll_max_deg = float(roll_max_deg)
         self.roll_speed = float(roll_speed)
         self._roll_task: asyncio.Task[None] | None = None
+        self.guide = draco_guiding.GuideTracker()
 
     # ------------------------------------------------------------------ state
     @property
@@ -137,7 +140,33 @@ class DracoControls:
                 self.state.auto_cooling_on = int(message.state) == 1
                 logger.info("draco.auto_cooling.state", on=self.state.auto_cooling_on)
             return True
+        if command_id == CMD_NOTIFY_STATE_ASTRO_GUIDE:
+            message = AstroGuideState()
+            with contextlib.suppress(Exception):
+                message.ParseFromString(raw)
+                self.record_guide_status(int(message.state), source="notify_15312")
+            return True
         return False
+
+    def apply_astro_state(self, astro_state_info: Any) -> None:
+        """Read the guiding status from the 16405 ``AstroStateInfo`` snapshot."""
+
+        has_field = getattr(astro_state_info, "HasField", None)
+        if callable(has_field) and has_field("astro_guide_state"):
+            self.record_guide_status(
+                int(astro_state_info.astro_guide_state.state), source="snapshot_16405"
+            )
+
+    def record_guide_status(self, status: int, *, source: str) -> None:
+        previous = self.guide.current
+        if self.guide.update(status, source=source):
+            logger.info(
+                "draco.guide.state",
+                status=status,
+                name=draco_guiding.status_name(status),
+                previous=draco_guiding.status_name(previous) if previous is not None else None,
+                source=source,
+            )
 
     def record_tele_cmos_temperature(self, temperature_c: float) -> None:
         self.state.tele_cmos_temperature_c = float(temperature_c)

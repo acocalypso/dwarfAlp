@@ -205,4 +205,10 @@ message ResGetDeviceStateInfo {
     repeated ShootingModeAndTech shooting_mode_and_techs = 9;
     FocusMotorStateInfo wide_focus_motor_state_info = 10;
     FocusMotorStateInfo guide_focus_motor_state_info = 11;
+    AstroStateInfo astro_state_info = 12;
+}
+
+// Draco guiding state in the 16405 snapshot (DWARFLAB app 3.4.5).
+message AstroStateInfo {
+    notify.AstroGuideState astro_guide_state = 1;
 }

@@ -6400,6 +6400,13 @@ class DwarfSession:
             self.draco.apply_device_state(response.device_state_info)
             parsed["lens_defog_on"] = self.draco.state.lens_defog_on
             parsed["auto_cooling_on"] = self.draco.state.auto_cooling_on
+        if (
+            self.draco is not None
+            and callable(has_field)
+            and response.HasField("astro_state_info")
+        ):
+            self.draco.apply_astro_state(response.astro_state_info)
+            parsed["guide_status"] = self.draco.guide.current
         if has_device and response.device_state_info.HasField("calibration_result"):
             calibration = response.device_state_info.calibration_result
             azimuth = float(calibration.azi)

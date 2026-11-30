@@ -12,6 +12,16 @@
 - Frames whose on-device stacking fails are renamed `failed_…`; they are not deleted.
 - Once, right after a session ended, the Draco refused astronomy mode (code -8,
   mode 0); the next start succeeded.
+- Draco system OTA `draco-sys-ota-prd-v20261111a.pkg` (639 MB, MD5 matches the API)
+  is a 7z envelope (`format_version` 7, `security_profile` `package-auth-otp-v1`):
+  `assets.xz` and `metadata.xz` are AES-256-GCM encrypted, the content key is wrapped
+  with an RK3576 OTP key (`rk3576-d3max-otpkey0-g00`) and the manifest is RSA-PSS
+  signed. Not decryptable offline; not attempted further. The firmware API now
+  also requires `appRollbackIndex` and `sysRollbackIndex`.
+- Guiding in the DWARFLAB 3.4.5 app: notification 15312 `CMD_NOTIFY_STATE_ASTRO_GUIDE`
+  (`AstroGuideState`, statuses 0–7) and snapshot 16405 field 12 `astro_state_info`.
+  No RA/Dec error, RMS or star position exists in the protocol; the app only shows
+  the status. App 3.4.6 could not be downloaded automatically (APKPure 403).
 
 ## 2026-11-29
 

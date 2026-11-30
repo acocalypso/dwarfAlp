@@ -42,6 +42,7 @@ See [device support](docs/user-guide/device-models.md) for details.
 - Model-aware filter wheel support for DWARF 3, DWARF mini, and Draco
 - Draco rotator (framing), dew heater, and sensor cooling control
 - Optional Draco HDR merge of the high/low conversion-gain channels (about 2.5 stops)
+- Draco guiding status timeline in the Control Center (the Draco guides on the device)
 - NINA discovery, connection, slewing, focusing, and FITS capture
 - Windows Control Center with model, address, location, and server settings
 - Wi-Fi onboarding through BLE provisioning

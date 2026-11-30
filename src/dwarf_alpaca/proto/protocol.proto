@@ -320,6 +320,7 @@ enum DwarfCMD {
     CMD_NOTIFY_AUTO_COOLING_STATE = 15302; // Draco automatic sensor cooling state
     CMD_NOTIFY_AUTO_SHUTDOWN_STATE = 15303; // Auto shutdown state
     CMD_NOTIFY_ROLL_LEVEL_CALIBRATION_ANGLE = 15304; // Draco roll level calibration offset
+    CMD_NOTIFY_STATE_ASTRO_GUIDE = 15312; // Draco guiding state (AstroGuideState), app 3.4.5
 
     CMD_PANORAMA_START_GRID = 15500; // Start panorama
     CMD_PANORAMA_STOP = 15501; // Stop panorama

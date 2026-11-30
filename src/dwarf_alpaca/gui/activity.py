@@ -242,6 +242,7 @@ class ActivityTranslator:
             "dwarf.telescope.calibration.completed": self._on_calibration_done,
             "dwarf.telescope.calibration.outcome": self._on_calibration_outcome,
             "dwarf.tracking.notification.state": self._on_tracking,
+            "draco.guide.state": self._on_draco_guide_state,
             "dwarf.focus.move.completed": self._on_focus_moved,
             "dwarf.focus.autofocus.before_calibration.starting": self._on_autofocus_start,
             "dwarf.focus.autofocus.before_calibration.completed": self._on_autofocus_done,
@@ -742,6 +743,18 @@ class ActivityTranslator:
             self.status.telescope = "tracking"
         elif "stop" in state or "idle" in state:
             self.status.telescope = "not tracking"
+        return []
+
+    def _on_draco_guide_state(self, f: dict[str, Any], t: float) -> list[ActivityEntry]:
+        name = str(f.get("name") or "")
+        previous = str(f.get("previous") or "")
+        if name == "Star lost":
+            return [ActivityEntry(t, WARN, "Draco guiding: guide star lost", group="guide")]
+        if name == "Guiding":
+            if previous == "Star lost":
+                return [ActivityEntry(t, OK, "Draco guiding: guide star found again")]
+            if previous in ("", "Selecting guide star", "Idle", "Paused"):
+                return [ActivityEntry(t, OK, "Draco guiding started")]
         return []
 
     def _on_focus_moved(self, f: dict[str, Any], t: float) -> list[ActivityEntry]:
