@@ -1,6 +1,6 @@
 # DWARF Draco (Standard and SHO Edition)
 
-dwarfAlp 0.3.0 supports both Draco editions. They share optics, camera, mount and
+dwarfAlp supports both Draco editions (since 0.3.0; optional HDR merge since 0.3.1). They share optics, camera, mount and
 protocol and differ only in the filter wheel, so dwarfAlp has two profiles:
 
 | Profile id | Edition | Filter wheel in Alpaca | BLE service UUID |
@@ -50,8 +50,26 @@ Bright indoor test at gain 0 (black level 256, 12-bit):
   although the LCG file still holds the highlights.
 - A linear merge (HCG below saturation, LCG x 5.87 above) would span up to about
   (4092 - 256) x 5.87 + 256 ≈ 22,800 ADU, about 2.5 stops more than the 12-bit file.
-  dwarfAlp currently delivers the firmware's main file; an HDR merge would mean
-  downloading the `_HCG` and `_LCG` files as well.
+  By default dwarfAlp delivers the firmware's main file.
+
+#### Optional HDR merge
+
+Enable **Draco HDR merge (HCG + LCG)** on the Control Center's capture settings (or
+set `draco_hdr_merge: true`). For every frame dwarfAlp then downloads the `_HCG` and
+`_LCG` files as well and merges them linearly:
+
+- below 80 % of the HCG range the frame is the HCG channel, bit for bit;
+- above 95 % it is `256 + (LCG - 256) x ratio`, cross-faded in between;
+- the ratio is estimated per frame when enough pixels are well exposed in both
+  channels, otherwise the measured 5.87 is used (`draco_dcg_ratio` fixes it);
+- `MaxADU` becomes 65535; the black level stays 256 (`draco_dcg_black_level`).
+
+On the 1 s test frame above, NINA received median 14,755 / max 17,162 ADU instead of a
+uniform 4092. Each frame costs about 50 MB of extra Wi-Fi transfer and a few seconds.
+If a channel file cannot be read, dwarfAlp falls back to the main file and logs
+`dwarf.camera.dcg_merge_failed`. The ratio was measured at gain 0; at other gains it
+is re-estimated per frame where possible. Take flats and darks with the same setting
+as the lights.
 
 `CCDTemperature` is the tele sensor (CMOS) temperature; the Draco also reports wide
 and guide sensor temperatures, which are ignored for the imaging camera.

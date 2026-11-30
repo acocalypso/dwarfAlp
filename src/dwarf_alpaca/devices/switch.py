@@ -256,6 +256,14 @@ async def _read_value(switch_id: int):
         return None, _not_connected()
     value = _value_of(controls, switch_id)
     if value is None:
+        # Not reported yet (e.g. no temperature notification so far): ask the
+        # Draco once before answering with an error.
+        try:
+            await controls.refresh()
+        except Exception as exc:  # pragma: no cover - hardware dependent
+            logger.debug("alpaca.switch.refresh_failed", error=str(exc))
+        value = _value_of(controls, switch_id)
+    if value is None:
         return None, alpaca_response(
             error_number=_DRIVER_ERROR,
             error_message=f"{SWITCHES[switch_id].name} has not been reported by the Draco yet",

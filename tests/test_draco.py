@@ -280,3 +280,17 @@ def test_draco_stale_temperature_rereads_device_state_snapshot(monkeypatch):
     asyncio.run(session._request_temperature_update())
     assert calls == [True]
     assert session.draco.state.tele_cmos_temperature_c == 19.0
+
+
+def test_simulated_draco_switches_are_readable_right_after_connect():
+    """NINA reads every switch value immediately; simulation must answer all."""
+
+    client = _client()
+    assert client.put("/api/v1/switch/0/connected", json={"Connected": True}).json()["ErrorNumber"] == 0
+    for switch_id in range(3):
+        name = client.get("/api/v1/switch/0/getswitchname", params={"Id": switch_id}).json()
+        value = client.get("/api/v1/switch/0/getswitchvalue", params={"Id": switch_id}).json()
+        state = client.get("/api/v1/switch/0/getswitch", params={"Id": switch_id}).json()
+        assert name["ErrorNumber"] == value["ErrorNumber"] == state["ErrorNumber"] == 0
+        assert name["Value"]
+    assert _value(client.get("/api/v1/switch/0/getswitchvalue", params={"Id": 2})) == 20.0

@@ -7,6 +7,8 @@
   LCG) that clips at 4092 with HCG; at 1 s it equals the clipped HCG while `_LCG`
   still holds the highlights. A linear 16-bit merge would add about 2.5 stops. See the
   [Draco guide](../user-guide/draco.md#dual-conversion-gain-measured-2026-11-30).
+- dwarfAlp 0.3.1 adds the opt-in HCG/LCG merge; live 1 s frame: 14,755 median /
+  17,162 max ADU delivered instead of a clipped 4092.
 - Frames whose on-device stacking fails are renamed `failed_…`; they are not deleted.
 - Once, right after a session ended, the Draco refused astronomy mode (code -8,
   mode 0); the next start succeeded.

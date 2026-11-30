@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DwarfAlp ASCOM Alpaca API",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "description": "ASCOM Alpaca telescope, camera, focuser, filter-wheel, rotator and switch API for DWARF 2, DWARF 3, DWARF mini and Draco. Rotator and switch exist only for the Draco. The API follows Alpaca response envelopes; device-specific behavior is documented in the companion registry.",
     "license": {
       "name": "See repository LICENSE",

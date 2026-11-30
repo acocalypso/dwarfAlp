@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     draco_roll_max_deg: float = 180.0
     # Roll motor RUN_TO speed parameter (5 measured about 1.5 deg/s).
     draco_roll_speed: float = 10.0
+    # Opt-in: merge the Draco's high- and low-conversion-gain channels
+    # (*_HCG / *_LCG FITS) into one 16-bit HDR frame (about 2.5 stops more
+    # highlight range). Downloads two extra files per frame.
+    draco_hdr_merge: bool = False
+    # HCG/LCG gain ratio; unset = estimate per frame, else measured default 5.87.
+    draco_dcg_ratio: Optional[float] = None
+    draco_dcg_black_level: float = 256.0
 
     http_timeout_seconds: float = 5.0
     http_retries: int = 3

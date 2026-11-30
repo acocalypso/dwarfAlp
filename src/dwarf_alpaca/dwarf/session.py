@@ -92,7 +92,7 @@ from ..proto.task_center_pb2 import (
     ResSwitchShootingMode,
     ResSwitchShootingTech,
 )
-from . import exposure
+from . import dcg, exposure
 from .draco import DracoControls
 from .ftp_client import ASTRO_RAW_DIR_PREFIXES, DwarfFtpClient, FtpPhotoEntry
 from .http_client import DwarfHttpClient
@@ -514,6 +514,7 @@ class CameraState:
     progress_gain_index: int | None = None
     progress_target_name: str | None = None
     retrieved_file_path: str | None = None
+    hdr_merged: bool = False
 
 
 @dataclass
@@ -7057,7 +7058,8 @@ class DwarfSession:
                 path = f"{entry.directory.rstrip('/')}/{self._FAILED_FRAME_PREFIX}{entry.name}"
             try:
                 content = await self._ftp_client.download(path)
-                return self._decode_capture_content(path, content)
+                frame = self._decode_capture_content(path, content)
+                return await self._maybe_merge_draco_dcg(path, frame)
             except Exception as exc:  # pragma: no cover - hardware dependent
                 logger.info(
                     "dwarf.camera.continuous_frame_retry",
@@ -7582,6 +7584,7 @@ class DwarfSession:
             return False
         try:
             frame = self._decode_capture_content(capture.entry.path, capture.content)
+            frame = await self._maybe_merge_draco_dcg(capture.entry.path, frame)
         except Exception as exc:
             logger.warning(
                 "dwarf.camera.ftp_decode_failed",
@@ -7767,6 +7770,71 @@ class DwarfSession:
                 saturated_12bit=frame_min == frame_max == 4095.0,
                 source_format=state.source_format,
             )
+
+    def draco_hdr_merge_enabled(self) -> bool:
+        return self.draco is not None and bool(
+            getattr(self.settings, "draco_hdr_merge", False)
+        )
+
+    async def _download_first(self, candidates: list[str]) -> tuple[str, bytes]:
+        last_error: Exception | None = None
+        for candidate in candidates:
+            try:
+                return candidate, await self._ftp_client.download(candidate)
+            except Exception as exc:  # pragma: no cover - hardware dependent
+                last_error = exc
+        raise FileNotFoundError(f"none of {candidates} could be downloaded") from last_error
+
+    async def _maybe_merge_draco_dcg(self, path: str, frame: np.ndarray) -> np.ndarray:
+        """Replace a Draco main frame by an HDR merge of its HCG/LCG channels.
+
+        Opt-in (``draco_hdr_merge``). Any failure keeps the firmware's main frame
+        so an exposure never fails because of the merge.
+        """
+
+        state = self.camera_state
+        state.hdr_merged = False
+        if not self.draco_hdr_merge_enabled():
+            return frame
+        name = path.rsplit("/", 1)[-1].lower()
+        if not name.endswith((".fits", ".fit")) or name.endswith(("_hcg.fits", "_lcg.fits")):
+            return frame
+        hcg_paths, lcg_paths = dcg.companion_paths(path)
+        try:
+            hcg_path, hcg_bytes = await self._download_first(hcg_paths)
+            lcg_path, lcg_bytes = await self._download_first(lcg_paths)
+            hcg = self._decode_fits(hcg_bytes)
+            lcg = self._decode_fits(lcg_bytes)
+            result = await asyncio.to_thread(
+                dcg.merge_dcg,
+                hcg,
+                lcg,
+                ratio=self.settings.draco_dcg_ratio,
+                black_level=float(self.settings.draco_dcg_black_level),
+            )
+        except Exception as exc:  # pragma: no cover - hardware dependent
+            logger.warning(
+                "dwarf.camera.dcg_merge_failed",
+                path=path,
+                error=str(exc),
+                error_type=type(exc).__name__,
+                fallback="firmware_main_frame",
+            )
+            return frame
+        state.hdr_merged = True
+        state.source_bit_depth = 16
+        logger.info(
+            "dwarf.camera.dcg_merged",
+            path=path,
+            hcg=hcg_path,
+            lcg=lcg_path,
+            ratio=round(result.ratio, 4),
+            ratio_source=result.ratio_source,
+            ratio_samples=result.ratio_samples,
+            hcg_saturated_percent=round(result.hcg_saturated_fraction * 100.0, 3),
+            max_value=result.max_value,
+        )
+        return result.image
 
     def _decode_capture_content(self, identifier: str, content: bytes) -> np.ndarray:
         name = identifier.rsplit("/", 1)[-1]

@@ -172,8 +172,16 @@ class DracoControls:
         """Re-read defog/cooling and the roll position from the device."""
 
         if self.simulated:
+            # Simulated Draco: everything off at a plausible sensor temperature,
+            # so clients can read every switch right after connecting.
             if self.state.roll_position_deg is None:
                 self.state.roll_position_deg = (self.roll_min_deg + self.roll_max_deg) / 2.0
+            if self.state.lens_defog_on is None:
+                self.state.lens_defog_on = False
+            if self.state.auto_cooling_on is None:
+                self.state.auto_cooling_on = False
+            if self.state.tele_cmos_temperature_c is None:
+                self.record_tele_cmos_temperature(20.0)
             return
         await self._session._refresh_v3_device_state()
         await self.read_roll_position()

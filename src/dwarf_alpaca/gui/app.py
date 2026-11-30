@@ -785,6 +785,12 @@ class CaptureOptionsWidget(QGroupBox):
                 "turn it on again."
             )
         self.battery_indicator_checkbox.setContentsMargins(24, 0, 0, 0)
+        self.draco_hdr_checkbox = QCheckBox("Draco HDR merge (HCG + LCG)")
+        self.draco_hdr_checkbox.setToolTip(
+            "Draco only. Combines the high- and low-conversion-gain channels the Draco "
+            "saves with every frame into one 16-bit frame with about 2.5 stops more "
+            "highlight range. Downloads two extra files per frame."
+        )
 
         for spin in (self.continuous_idle_spin, self.delete_timeout_spin, self.ready_timeout_spin):
             spin.setFixedWidth(100)
@@ -803,6 +809,7 @@ class CaptureOptionsWidget(QGroupBox):
             "DWARF lights",
             _inline_row(self.ring_light_checkbox, self.battery_indicator_checkbox),
         )
+        form.addRow("Draco", self.draco_hdr_checkbox)
         self.delete_session_checkbox.toggled.connect(self._sync_state)
         layout = QVBoxLayout()
         layout.addWidget(self.compatibility_label)
@@ -828,6 +835,7 @@ class CaptureOptionsWidget(QGroupBox):
         self.autofocus_checkbox.setChecked(settings.autofocus_before_calibration)
         self.ring_light_checkbox.setChecked(settings.ring_light_off)
         self.battery_indicator_checkbox.setChecked(settings.battery_indicator_off)
+        self.draco_hdr_checkbox.setChecked(settings.draco_hdr_merge)
         self._sync_state()
 
     def apply(self, settings: Settings) -> Settings:
@@ -851,6 +859,7 @@ class CaptureOptionsWidget(QGroupBox):
                 "autofocus_before_calibration": self.autofocus_checkbox.isChecked(),
                 "ring_light_off": self.ring_light_checkbox.isChecked(),
                 "battery_indicator_off": self.battery_indicator_checkbox.isChecked(),
+                "draco_hdr_merge": self.draco_hdr_checkbox.isChecked(),
             }
         )
 
@@ -879,6 +888,7 @@ PROFILE_KEYS: tuple[str, ...] = (
     "delete_astro_session_after_download",
     "delete_astro_session_timeout_seconds",
     "astro_capture_ready_timeout_seconds",
+    "draco_hdr_merge",
 )
 
 

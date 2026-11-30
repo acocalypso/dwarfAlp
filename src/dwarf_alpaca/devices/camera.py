@@ -455,9 +455,13 @@ def get_full_well_capacity():
 
 
 @router.get("/maxadu")
-def get_max_adu():
+async def get_max_adu():
     profile = _sync_state_to_profile()
     max_value = (1 << profile.ad_converter_bits) - 1
+    session = await get_session()
+    if session.draco_hdr_merge_enabled():
+        # Merged Draco HDR frames extend to about 22,800 ADU in 16-bit containers.
+        max_value = 65535
     return alpaca_response(value=max_value)
 
 
