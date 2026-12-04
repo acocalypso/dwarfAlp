@@ -37,8 +37,8 @@ def _normalize_names_for_profile(names: list[str]) -> list[str]:
     profile = get_active_device_profile()
     if profile.model_id != "dwarfmini":
         return names
-    # These are protocol-defined capture choices, not a runtime-discovered
-    # standalone wheel. In particular, Dark must not leak into this list.
+    # These are protocol-defined capture choices. The Mini applies the
+    # selected filter when the corresponding exposure starts.
     return list(profile.filters.labels)
 
 

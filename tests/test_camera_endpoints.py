@@ -3,11 +3,14 @@ import types
 
 import numpy as np
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 
 from dwarf_alpaca.config.settings import Settings
+from dwarf_alpaca.devices import camera
 from dwarf_alpaca.devices.camera import state as camera_state
-from dwarf_alpaca.dwarf.session import CapturePhase, get_session
+from dwarf_alpaca.dwarf.session import CapturePhase, DwarfSession, get_session
 from dwarf_alpaca.server import build_app
 
 client = TestClient(build_app(Settings(force_simulation=True)))
@@ -21,6 +24,65 @@ def _value(response):
 def _connect_camera():
     resp = client.put("/api/v1/camera/0/connected", json={"Connected": True})
     assert resp.status_code == 200
+
+
+def test_exposure_progress_ignores_firmware_preparation_progress(monkeypatch):
+    session = DwarfSession(Settings(force_simulation=True, dwarf_device_model="dracosho"))
+    runtime = session.camera_state
+    session._v3_exposure_progress = (60, 60)
+    runtime.capture_phase = CapturePhase.TRANSFERRING
+    runtime.start_time = 100.0
+    runtime.duration = 500.0
+
+    async def get_test_session():
+        return session
+
+    monkeypatch.setattr(camera, "get_session", get_test_session)
+    monkeypatch.setattr(camera.time, "time", lambda: 225.0)
+    app = FastAPI()
+    app.include_router(camera.router, prefix="/api/v1/camera/0")
+    with TestClient(app) as api:
+        assert _value(api.get("/api/v1/camera/0/percentcompleted")) == 25
+        runtime.capture_phase = CapturePhase.READY
+        assert _value(api.get("/api/v1/camera/0/percentcompleted")) == 100
+
+
+@pytest.mark.asyncio
+async def test_dwarf3_alpaca_acknowledges_start_while_camera_configures(monkeypatch):
+    session = DwarfSession(Settings(dwarf_device_model="dwarf3"))
+    configure = asyncio.Event()
+
+    async def get_test_session():
+        return session
+
+    async def ensure_ws():
+        pass
+
+    async def start_on_device(*args, **kwargs):
+        await configure.wait()
+        raise RuntimeError("preset rejected")
+
+    monkeypatch.setattr(camera, "get_session", get_test_session)
+    monkeypatch.setattr(camera_state, "connected", True)
+    monkeypatch.setattr(session, "_ensure_ws", ensure_ws)
+    monkeypatch.setattr(session, "_camera_start_exposure_ready", start_on_device)
+    app = FastAPI()
+    app.include_router(camera.router, prefix="/api/v1/camera/0")
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as api:
+        response = await asyncio.wait_for(
+            api.put("/api/v1/camera/0/startexposure", data={"Duration": 10, "Light": True}),
+            timeout=1.0,
+        )
+        assert response.status_code == 200
+        assert response.json()["ErrorNumber"] == 0
+        assert session.camera_state.capture_phase == CapturePhase.CONFIGURING
+
+        configure.set()
+        await session.camera_state.capture_task
+        response = await api.get("/api/v1/camera/0/imageready")
+        assert response.json()["ErrorNumber"] != 0
+        assert "preset rejected" in response.json()["ErrorMessage"]
 
 
 def test_camera_capture_and_metadata():
@@ -119,10 +181,13 @@ def test_camera_does_not_publish_image_until_capture_cleanup_is_complete():
 def test_camera_startexposure_frame_count_and_bin():
     _connect_camera()
 
+    assert _value(client.get("/api/v1/camera/0/maxbinx")) == 1
+    assert _value(client.get("/api/v1/camera/0/maxbiny")) == 1
+    assert _value(client.get("/api/v1/camera/0/exposuremin")) == 0.0001
     resp = client.put("/api/v1/camera/0/binx", params={"BinX": 2})
-    assert resp.status_code == 200
+    assert resp.status_code == 400
     resp = client.put("/api/v1/camera/0/biny", params={"BinY": 2})
-    assert resp.status_code == 200
+    assert resp.status_code == 400
 
     resp = client.put(
         "/api/v1/camera/0/startexposure",
@@ -132,10 +197,8 @@ def test_camera_startexposure_frame_count_and_bin():
 
     session = asyncio.run(get_session())
     assert session.camera_state.requested_frame_count == 3
-    assert session.camera_state.requested_bin == (camera_state.bin_x, camera_state.bin_y)
+    assert session.camera_state.requested_bin == (1, 1)
 
-    camera_state.bin_x = 1
-    camera_state.bin_y = 1
     camera_state.frame_count = 1
 
 

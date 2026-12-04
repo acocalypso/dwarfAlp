@@ -9,11 +9,18 @@ from dwarf_alpaca.dwarf.session import DwarfSession
 FOLDER = "DWARF_RAW_TELE_M31_EXP_10_GAIN_80_2026-11-13-01-02-03-456"
 
 
-def test_astro_session_folder_requires_dwarf_raw_parent() -> None:
-    assert DwarfSession._astro_session_folder(f"/Astronomy/{FOLDER}/frame_0001.fits") == FOLDER
-    assert DwarfSession._astro_session_folder("/Astronomy/frame.fits") is None
-    assert DwarfSession._astro_session_folder("/Photos/IMG_0001.fits") is None
-    assert DwarfSession._astro_session_folder(None) is None
+@pytest.mark.parametrize(
+    ("model", "prefix"),
+    [("dwarf3", "DWARF_RAW_"), ("dwarfmini", "DWARF_RAW_"), ("dracosho", "Draco_RAW_")],
+)
+def test_astro_session_folder_requires_model_raw_parent(model, prefix) -> None:
+    session = DwarfSession(Settings(dwarf_device_model=model))
+    folder = FOLDER.replace("DWARF_RAW_", prefix)
+    assert session._ftp_client.astro_directory_prefixes == (prefix,)
+    assert session._astro_session_folder(f"/Astronomy/{folder}/frame_0001.fits") == folder
+    assert session._astro_session_folder("/Astronomy/frame.fits") is None
+    assert session._astro_session_folder("/Photos/IMG_0001.fits") is None
+    assert session._astro_session_folder(None) is None
 
 
 def test_album_entry_matches_exact_folder_only() -> None:

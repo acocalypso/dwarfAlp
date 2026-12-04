@@ -83,10 +83,21 @@ async def test_v3_runtime_parameters_use_detected_capture_namespace(monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_v3_wait_checkpoint_schedules_runtime_parameter_reapply(monkeypatch) -> None:
-    session = DwarfSession(Settings(force_simulation=True, dwarf_device_model="dwarf3"))
+@pytest.mark.parametrize(
+    ("model", "phase", "expected_calls"),
+    [
+        ("dwarf3", CapturePhase.EXPOSING, ["capture-1"]),
+        ("dwarf3", CapturePhase.TRANSFERRING, ["capture-1"]),
+        ("dwarfmini", CapturePhase.TRANSFERRING, []),
+        ("draco", CapturePhase.TRANSFERRING, []),
+    ],
+)
+async def test_v3_wait_checkpoint_schedules_runtime_parameter_reapply(
+    monkeypatch, model, phase, expected_calls
+) -> None:
+    session = DwarfSession(Settings(force_simulation=True, dwarf_device_model=model))
     session.camera_state.capture_id = "capture-1"
-    session.camera_state.capture_phase = CapturePhase.EXPOSING
+    session.camera_state.capture_phase = phase
     session._v3_live_parameters_supported = True
     calls: list[str] = []
 
@@ -97,10 +108,21 @@ async def test_v3_wait_checkpoint_schedules_runtime_parameter_reapply(monkeypatc
     packet = WsPacket(data=b"\x08\x07\x10\x3c")
 
     session._handle_v3_exposure_progress_notification(packet)
+    session._handle_v3_exposure_progress_notification(packet)
     await asyncio.sleep(0)
 
-    assert calls == ["capture-1"]
-    assert session._v3_runtime_reapply_capture_id == "capture-1"
+    assert calls == expected_calls
+
+
+@pytest.mark.parametrize(
+    ("model", "expected"), [("dwarf3", 125.0), ("dwarfmini", 65.0), ("draco", 65.0)]
+)
+def test_astro_transfer_timeout_includes_model_preparation(model, expected) -> None:
+    session = DwarfSession(Settings(dwarf_device_model=model))
+    state = session.camera_state
+    state.capture_mode = "astro"
+    state.duration = 10.0
+    assert session._capture_transfer_timeout(state) == expected
 
 
 @pytest.mark.asyncio
@@ -330,12 +352,12 @@ async def test_dwarf3_v3_astro_preset_accepts_firmware_zero_placeholder(monkeypa
 
 
 @pytest.mark.asyncio
-async def test_mini_astro_start_embeds_selected_ho_filter(monkeypatch):
+@pytest.mark.parametrize(("label", "position", "ir_index"), [("HO", 1, 2), ("Dark", 2, 3)])
+async def test_mini_astro_start_embeds_selected_filter(monkeypatch, label, position, ir_index):
     session = DwarfSession(Settings(force_simulation=True, dwarf_device_model="dwarfmini"))
     session.simulation = False
     await session._get_filter_options()
-    session.camera_state.filter_index = 1
-    session.camera_state.filter_name = "HO"
+    await session._apply_filter_option(position, (await session._get_filter_options())[position])
     captured: dict[str, object] = {}
 
     async def fake_begin_request(module_id, command_id, request, _response_cls):
@@ -357,9 +379,9 @@ async def test_mini_astro_start_embeds_selected_ho_filter(monkeypatch):
     assert code == protocol_pb2.OK
     request = captured["request"]
     assert isinstance(request, astro_pb2.ReqCaptureRawLiveStacking)
-    assert request.ir_index == 2
+    assert request.ir_index == ir_index
     assert request.force_start is False
-    assert session.camera_state.applied_filter_name == "HO"
+    assert session.camera_state.applied_filter_name == label
 
 
 @pytest.mark.asyncio
@@ -853,21 +875,31 @@ async def test_camera_start_exposure_simulation_can_use_photo_mode_for_mini():
 
 
 @pytest.mark.asyncio
-async def test_camera_start_exposure_accepts_nonfatal_need_goto_warning(monkeypatch):
+@pytest.mark.parametrize(("filter_name", "light"), [("Astro", True), ("Dark", True), ("Dark", False)])
+async def test_camera_start_exposure_accepts_nonfatal_need_goto_warning(
+    monkeypatch, filter_name, light
+):
+    dark_filter_selected = filter_name == "Dark"
     session = DwarfSession(
         Settings(
-            force_simulation=True, continuous_astro_session=False, dwarf_device_model="dwarf3"
+            force_simulation=True,
+            continuous_astro_session=False,
+            dwarf_device_model="dwarfmini" if dark_filter_selected else "dwarf3",
+            allow_continue_without_darks=False,
         )
     )
     session.simulation = False
     state = session.camera_state
     state.requested_frame_count = 2
     state.requested_bin = (2, 2)
+    state.filter_name = filter_name
+    dark_checks = []
 
     async def noop(*_args, **_kwargs):
         return None
 
     async def ensure_dark_library(*_args, **_kwargs):
+        dark_checks.append(True)
         return True
 
     config_calls: dict[str, object] = {}
@@ -897,12 +929,14 @@ async def test_camera_start_exposure_accepts_nonfatal_need_goto_warning(monkeypa
     monkeypatch.setattr(session, "_fetch_capture", fake_fetch)
     monkeypatch.setattr(session, "_has_recent_goto", lambda: False)
 
-    await session.camera_start_exposure(0.5, True)
+    await session.camera_start_exposure(0.5, light)
 
     assert state.capture_mode == "astro"
     assert state.last_error is None
     assert config_calls["frames"] == 2
     assert config_calls["binning"] == (2, 2)
+    assert dark_checks == ([] if dark_filter_selected else [True])
+    assert config_calls["force_on_dark_warning"] is dark_filter_selected
     assert state.capture_task is not None
     await asyncio.wait_for(state.capture_task, timeout=0.5)
     state.capture_task = None
@@ -951,15 +985,15 @@ async def test_camera_start_exposure_mini_rejects_unverified_photo_capture(monke
 
 
 @pytest.mark.asyncio
-async def test_camera_start_exposure_mini_rejects_unverified_dark_workflow():
+async def test_camera_start_exposure_mini_requires_dark_filter_for_dark_frames():
     session = DwarfSession(Settings(force_simulation=True, dwarf_device_model="dwarfmini"))
     session.simulation = False
 
-    with pytest.raises(CaptureConfigurationError, match="dedicated calibration workflow"):
+    with pytest.raises(CaptureConfigurationError, match="Select the DWARF mini Dark filter"):
         await session.camera_start_exposure(1.0, False)
 
     assert session.camera_state.capture_phase == CapturePhase.FAILED
-    assert session.camera_state.last_error == "mini_dark_calibration_unverified"
+    assert session.camera_state.last_error == "mini_dark_filter_required"
 
 
 @pytest.mark.asyncio

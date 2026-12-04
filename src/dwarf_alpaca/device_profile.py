@@ -54,6 +54,12 @@ class CaptureCapabilities:
     supports_observation_notifications: bool
     supports_stop: bool
     supports_abort: bool
+    raw_folder_prefix: str = "DWARF_RAW_"
+    preparation_allowance_s: float = 0.0
+    configure_alpaca_exposure_in_background: bool = False
+    reapply_during_transfer: bool = False
+    retry_busy_mode_switch: bool = False
+    restore_live_view: bool = True
 
 
 @dataclass(frozen=True)
@@ -111,11 +117,11 @@ _DWARF3 = DeviceProfile(
         resolution_y=2180,
         bits_per_pixel=16,
         ad_converter_bits=12,
-        max_binning=2,
+        max_binning=1,
         pixel_size_um=2.0,
         min_gain_db=40.0,
         max_gain_db=240.0,
-        min_exposure_s=0.00001,
+        min_exposure_s=0.0001,
         max_exposure_s=120.0,
         electrons_per_adu=(2.75,),
         full_well_capacity_e=(11270.0,),
@@ -136,12 +142,16 @@ _DWARF3 = DeviceProfile(
         supports_astro_workflow=True,
         supports_direct_photo=True,
         supports_fits=True,
-        supports_binning=True,
+        supports_binning=False,
         supports_frame_count=True,
         supports_progress_notifications=True,
         supports_observation_notifications=True,
         supports_stop=False,
         supports_abort=True,
+        # DWARF 3 can emit a 60-second preparation countdown before exposing.
+        preparation_allowance_s=60.0,
+        configure_alpaca_exposure_in_background=True,
+        reapply_during_transfer=True,
     ),
     filters=FilterCapabilities(
         # Names as in the DWARFLAB app, which renamed the third filter from
@@ -200,8 +210,8 @@ _DWARFMINI = DeviceProfile(
         supports_abort=True,
     ),
     filters=FilterCapabilities(
-        labels=("Astro", "HO"),
-        firmware_indices=(1, 2),
+        labels=("Astro", "HO", "Dark"),
+        firmware_indices=(1, 2, 3),
         control_path="astro-start-ir-index",
         runtime_discovery=False,
     ),
@@ -298,6 +308,9 @@ def _draco_profile(*, model_id: str, display_name: str, ws_client_id: str,
             supports_observation_notifications=True,
             supports_stop=False,
             supports_abort=True,
+            raw_folder_prefix="Draco_RAW_",
+            retry_busy_mode_switch=True,
+            restore_live_view=False,
         ),
         filters=filters,
         has_rotator=True,
@@ -319,8 +332,8 @@ _DRACO_CAMERA = CameraProfile(
     pixel_size_um=DRACO_PIXEL_SIZE_UM,
     min_gain_db=0.0,
     max_gain_db=240.0,
-    min_exposure_s=0.00001,
-    # DWARFLAB app 3.4.6 offers 500 s for the Draco tele camera.
+    # Draco firmware 1.1.0.153 astronomy exposure catalogue.
+    min_exposure_s=0.0001,
     max_exposure_s=500.0,
     electrons_per_adu=(2.75,),
     full_well_capacity_e=(11270.0,),
@@ -333,8 +346,8 @@ _DRACO = _draco_profile(
     display_name="DWARF Draco",
     ws_client_id="0000DAF6-0000-1000-8000-00805F9B34FB",
     filters=FilterCapabilities(
-        labels=("Astro", "HO"),
-        firmware_indices=(1, 2),
+        labels=("Astro", "HO", "Dark"),
+        firmware_indices=(1, 2, 3),
         control_path="v3-camera-param",
         runtime_discovery=False,
     ),
@@ -345,10 +358,10 @@ _DRACO_SHO = _draco_profile(
     display_name="DWARF Draco SHO",
     ws_client_id="000DAF07-0000-1000-8000-00805F9B34FB",
     filters=FilterCapabilities(
-        # FilterType: ASTRO=1, HO=2, SO=4. SHO (5) is the firmware's combined
+        # FilterType: ASTRO=1, HO=2, DARK=3, SO=4. SHO (5) is the firmware's combined
         # dual-filter capture, not a single physical filter, so it is not offered.
-        labels=("Astro", "HO", "SO"),
-        firmware_indices=(1, 2, 4),
+        labels=("Astro", "HO", "SO", "Dark"),
+        firmware_indices=(1, 2, 4, 3),
         control_path="v3-camera-param",
         runtime_discovery=False,
     ),

@@ -54,12 +54,14 @@ class DwarfFtpClient:
     password: str = ""
     poll_interval: float = 1.0
     max_astro_directories_per_scan: int = 8
+    astro_directory_prefixes: tuple[str, ...] = ASTRO_RAW_DIR_PREFIXES
 
     async def get_latest_photo_entry(
         self,
         camera: str = "TELE",
         *,
         capture_kind: str = "photo",
+        excluded_astro_directory: str | None = None,
     ) -> FtpPhotoEntry | None:
         """Return the most recent capture entry for the given camera, if any."""
 
@@ -67,6 +69,7 @@ class DwarfFtpClient:
             self._get_latest_photo_entry_sync,
             camera.upper(),
             capture_kind,
+            excluded_astro_directory,
         )
 
     async def wait_for_new_photo(
@@ -77,6 +80,7 @@ class DwarfFtpClient:
         timeout: float = 30.0,
         capture_kind: str = "photo",
         not_before: float | None = None,
+        excluded_astro_directory: str | None = None,
     ) -> FtpPhotoCapture | None:
         """Poll the FTP service until a new photo appears relative to the baseline."""
 
@@ -89,6 +93,7 @@ class DwarfFtpClient:
                 entry = await self.get_latest_photo_entry(
                     camera_upper,
                     capture_kind=capture_kind,
+                    excluded_astro_directory=excluded_astro_directory,
                 )
             except all_errors as exc:
                 logger.warning(
@@ -155,10 +160,11 @@ class DwarfFtpClient:
         self,
         camera: str,
         capture_kind: str,
+        excluded_astro_directory: str | None = None,
     ) -> FtpPhotoEntry | None:
         def operation(ftp: FTP) -> FtpPhotoEntry | None:
             if capture_kind == "astro":
-                entries = self._collect_astro_entries(ftp)
+                entries = self._collect_astro_entries(ftp, excluded_astro_directory)
             else:
                 entries = self._collect_photo_entries(ftp, camera)
             if not entries:
@@ -211,9 +217,12 @@ class DwarfFtpClient:
                 ftp.cwd("/")
         return entries
 
-    def _collect_astro_entries(self, ftp: FTP) -> list[FtpPhotoEntry]:
+    def _collect_astro_entries(
+        self, ftp: FTP, excluded_directory: str | None = None
+    ) -> list[FtpPhotoEntry]:
         roots = ("/Astronomy", "/DWARF_mini/Astronomy", "/DWARF_II/Astronomy")
         entries: list[FtpPhotoEntry] = []
+        latest_time = time.time() + CAPTURE_CLOCK_TOLERANCE_SECONDS
         try:
             start_dir = ftp.pwd()
         except error_perm:
@@ -228,7 +237,11 @@ class DwarfFtpClient:
             except error_perm:
                 subdirs = []
             capture_dirs = [
-                subdir for subdir in subdirs if subdir.startswith(ASTRO_RAW_DIR_PREFIXES)
+                subdir
+                for subdir in subdirs
+                if subdir.startswith(self.astro_directory_prefixes)
+                and f"{root}/{subdir}" != excluded_directory
+                and (self._embedded_capture_timestamp(subdir) or 0) <= latest_time
             ]
             # A Mini with a populated SD card can have hundreds of astronomy
             # directories. Walking all of them took 26 seconds on hardware and
@@ -262,7 +275,11 @@ class DwarfFtpClient:
                     # exposure an ASCOM client asked for.
                     if lower.endswith(_UNFUSED_DCG_SUFFIXES):
                         continue
-                    timestamp = self._fetch_timestamp(ftp, name)
+                    timestamp = self._embedded_capture_timestamp(name)
+                    if timestamp is None:
+                        timestamp = self._fetch_timestamp(ftp, name)
+                    if timestamp > latest_time:
+                        continue
                     path = f"{full_dir.rstrip('/')}/{name}"
                     entries.append(
                         FtpPhotoEntry(directory=full_dir, name=name, timestamp=timestamp, path=path)
@@ -340,16 +357,15 @@ class DwarfFtpClient:
         entry: FtpPhotoEntry,
         not_before: float | None,
     ) -> bool:
-        if not_before is None:
-            return True
-
         # MDTM is not trustworthy on all firmware versions: some servers
         # report the time of the directory scan rather than the file. DWARF
         # astronomy paths contain the actual local capture timestamp, so use
         # that whenever it is available.
         embedded = cls._embedded_capture_timestamp(entry.path)
         observed = embedded if embedded is not None else entry.timestamp
-        is_current = observed >= not_before - CAPTURE_CLOCK_TOLERANCE_SECONDS
+        is_current = observed <= time.time() + CAPTURE_CLOCK_TOLERANCE_SECONDS and (
+            not_before is None or observed >= not_before - CAPTURE_CLOCK_TOLERANCE_SECONDS
+        )
         if not is_current:
             logger.debug(
                 "dwarf.ftp.stale_entry_ignored",

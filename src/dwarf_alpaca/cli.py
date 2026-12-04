@@ -24,6 +24,15 @@ logger = logging.getLogger(__name__)
 _START_LOG_HANDLER_FLAG = "_dwarf_alpaca_start_handler"
 
 
+class _VersionedLogHandler(RotatingFileHandler):
+    def _open(self):
+        stream = super()._open()
+        if stream.tell() == 0:
+            stream.write(f"dwarfAlp version {__version__}\n")
+            stream.flush()
+        return stream
+
+
 def _configure_start_logging(settings: Settings) -> None:
     """Ensure `dwarf-alpaca start` logs are persisted to a rotating file."""
 
@@ -33,7 +42,7 @@ def _configure_start_logging(settings: Settings) -> None:
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         log_path = log_dir / f"dwarf-alpaca-start-{timestamp}.log"
     except Exception as exc:  # pragma: no cover - defensive
-        logger.warning("cli.start.logfile_init_failed", error=str(exc))
+        logger.warning("cli.start.logfile_init_failed error=%s", exc)
         return
 
     root_logger = logging.getLogger()
@@ -42,7 +51,7 @@ def _configure_start_logging(settings: Settings) -> None:
             root_logger.removeHandler(handler)
             handler.close()
 
-    handler = RotatingFileHandler(
+    handler = _VersionedLogHandler(
         log_path,
         maxBytes=5_000_000,
         backupCount=3,

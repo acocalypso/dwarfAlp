@@ -1,5 +1,7 @@
 from datetime import datetime
+from ftplib import error_perm
 
+from dwarf_alpaca.dwarf import ftp_client
 from dwarf_alpaca.dwarf.ftp_client import DwarfFtpClient, FtpPhotoEntry
 
 
@@ -55,3 +57,79 @@ def test_current_capture_accepts_recent_embedded_frame_time():
     )
 
     assert DwarfFtpClient._is_current_capture(entry, requested_at)
+
+
+def test_future_astro_folder_cannot_hide_current_capture(monkeypatch):
+    root = "/Astronomy"
+    current = f"{root}/DWARF_RAW_TELE_EXP_10_GAIN_90_2026-12-04-08-20-10-920"
+    future = f"{root}/DWARF_RAW_TELE_Sun_EXP_1_GAIN_0_2038-01-01-00-24-31-037"
+    frame = "10s90_VIS_20261204-082029657_26C.fits"
+    future_frame = "Sun_1s0_Astro_20380101-002435851_32C.fits"
+    listing = {
+        "/": [],
+        root: [future.rsplit("/", 1)[-1], current.rsplit("/", 1)[-1]],
+        future: [future_frame],
+        current: [frame, future_frame],
+    }
+
+    class FakeFtp:
+        directory = "/"
+
+        def pwd(self):
+            return self.directory
+
+        def cwd(self, directory):
+            if directory not in listing:
+                raise error_perm(directory)
+            self.directory = directory
+
+        def nlst(self):
+            return listing[self.directory]
+
+    now = datetime(2026, 12, 4, 8, 20, 33).timestamp()
+    monkeypatch.setattr(ftp_client.time, "time", lambda: now)
+    ftp = DwarfFtpClient("test", max_astro_directories_per_scan=1)
+
+    assert [entry.path for entry in ftp._collect_astro_entries(FakeFtp())] == [
+        f"{current}/{frame}",
+    ]
+    assert not ftp._is_current_capture(
+        FtpPhotoEntry(future, future_frame, now, f"{future}/{future_frame}"), now - 20
+    )
+
+
+def test_astro_lookup_skips_closed_session_with_newer_frame(monkeypatch):
+    root = "/Astronomy"
+    closed = "Draco_RAW_TELE_EXP_1_GAIN_0_2026-12-04-09-31-22-289"
+    current = "Draco_RAW_TELE_EXP_1_GAIN_0_2026-12-04-09-32-01-000"
+    closed_frame = "1s0_dark_20261204-093210574_5C.fits"
+    current_frame = "1s0_dark_20261204-093206459_5C.fits"
+    listings = {
+        root: [closed, current],
+        f"{root}/{closed}": [closed_frame],
+        f"{root}/{current}": [current_frame],
+        "/": [],
+    }
+
+    class FakeFtp:
+        directory = "/"
+
+        def pwd(self):
+            return self.directory
+
+        def cwd(self, directory):
+            if directory not in listings:
+                raise error_perm(directory)
+            self.directory = directory
+
+        def nlst(self):
+            return listings[self.directory]
+
+    monkeypatch.setattr(ftp_client.time, "time", lambda: datetime(2026, 12, 4, 9, 32, 12).timestamp())
+    monkeypatch.setattr(DwarfFtpClient, "_with_connection", lambda self, operation: operation(FakeFtp()))
+    ftp = DwarfFtpClient("test")
+
+    latest = ftp._get_latest_photo_entry_sync("TELE", "astro", f"{root}/{closed}")
+
+    assert latest is not None
+    assert latest.path == f"{root}/{current}/{current_frame}"

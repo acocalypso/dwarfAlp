@@ -5,8 +5,8 @@ protocol and differ only in the filter wheel, so dwarfAlp has two profiles:
 
 | Profile id | Edition | Filter wheel in Alpaca | BLE service UUID |
 | --- | --- | --- | --- |
-| `draco` | Draco Standard | Astro, HO | `0000DAF6-0000-1000-8000-00805F9B34FB` |
-| `dracosho` | Draco SHO Edition | Astro, HO, SO | `000DAF07-0000-1000-8000-00805F9B34FB` |
+| `draco` | Draco Standard | Astro, HO, Dark | `0000DAF6-0000-1000-8000-00805F9B34FB` |
+| `dracosho` | Draco SHO Edition | Astro, HO, SO, Dark | `000DAF07-0000-1000-8000-00805F9B34FB` |
 
 Select **DWARF Draco** or **DWARF Draco SHO** in the Control Center. The BLE name
 (`Draco_XXXXXX`) does not reveal the edition; the advertised service UUID does, and
@@ -17,7 +17,7 @@ the Provisioning tab uses it to pick the right profile automatically.
 | Device | What it controls |
 | --- | --- |
 | Telescope | Mount slews (GoTo with the Draco's own calibration) and manual axis moves |
-| Camera | Tele camera raw FITS, gain 0–240, exposures up to 500 s, `CoolerOn` |
+| Camera | Tele camera raw FITS, gain 0–240, 100 µs to 500 s exposures, `CoolerOn` |
 | Focuser | Tele focus motor (absolute steps) |
 | Filter Wheel | Physical filter wheel (edition specific, see above) |
 | Rotator | Camera roll axis (field rotator), used for framing |
@@ -113,11 +113,11 @@ motor angle (the same value the firmware writes as `ROLLPOS` in each FITS header
 | Astro | 1 | ✓ | ✓ |
 | HO (Hα + O III) | 2 | ✓ | ✓ |
 | SO (S II + O III) | 4 | – | ✓ |
+| Dark | 3 | ✓ | ✓ |
 
-Value 3 is the dark position (used by the Draco's dark-frame workflow) and 5 is the
-app's combined SHO mode (alternating captures through HO and SO); neither is a
-single filter, so neither is offered to Alpaca clients. A filter change turns the
-physical wheel and is confirmed by the Draco in about 1–2 s.
+The app's combined SHO mode (value 5) alternates exposures through HO and SO.
+A filter change turns the physical wheel and is confirmed by the Draco in about
+1–2 s.
 
 ### Guiding
 

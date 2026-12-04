@@ -67,3 +67,19 @@ checks below after updating.
 ## Pending checks
 
 - Slew + Center from NINA (repeated GOTOs, no Sync).
+
+## 2026-12-04 daytime camera regression
+
+Tested a physical DWARF 3 on firmware 1.5.4.1 with N.I.N.A. 3.2.0.9001,
+the dedicated DWARF 3 profile, and a 180-second N.I.N.A. camera timeout.
+
+| Check | Result |
+| --- | --- |
+| Stale files from a previous session | An old Sun FITS dated 2038 was returned by the original lookup. After rejecting future-dated folders and frames, two repeat 10 s VIS requests returned distinct 3856 × 2180 FITS from the current DSO session. |
+| Filters and parameter changes | Captured through VIS, Astro, and HO. The original 10 s, gain 90 request saturated in daylight. At 1 ms and gain 40 the Astro and HO frames were unsaturated. |
+| Abort and recovery | Cancelled a 30 s exposure after the sensor began exposing. The firmware reported stopped, the aborted request delivered no frame, and the next N.I.N.A. snapshot succeeded. |
+| FITS save and orientation | The saved 1 ms and 100 µs FITS matched the telescope's raw pixel arrays exactly. The headers reported 16-bit RGGB at 3856 × 2180 and the requested gain and exposure. |
+| Exposure and gain limits | Captured and saved 100 µs at gain 40 and 120 s at gain 240. Both saved pixel arrays matched the device FITS. The 120 s frame saturated in daylight. |
+| Binning | N.I.N.A. originally offered 2×2, which the bridge rejected at capture time. The corrected driver offers 1×1 and delivered a full-resolution frame after reconnect. |
+
+Test logs and saved FITS remain local in the Git-ignored `userlogs/dwarf3-live` directory.

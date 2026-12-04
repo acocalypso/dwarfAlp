@@ -50,10 +50,16 @@ shown in the Control Center's **Draco guiding** tab (see the
 
 1. Close the official DWARFLAB app so it cannot retain the master lock.
 2. Query the filter list and choose a valid filter where applicable.
-3. In daylight, DWARF 2/3 require a millisecond exposure and low gain to avoid a
+3. For DWARF 3, set **Options → Equipment → Camera → Camera Timeout** to **180 s**
+   before testing. The scope can spend 60 seconds preparing the first exposure of
+   an astronomy session. A filter or exposure change can also require the preceding
+   session to finish before the countdown begins. DwarfAlp uses 1×1 binning for
+   DWARF 3 astronomy exposures.
+4. In daylight, DWARF 2/3 require a millisecond exposure and low gain to avoid a
    constant saturated frame. At night, begin with a short attended astronomy exposure.
-4. Wait for NINA to report that the image is ready and display the downloaded FITS.
-5. Take a second exposure to verify that capture state returns to idle between frames.
+5. Wait for NINA to report that the image is ready and display the downloaded FITS.
+6. Take a second exposure at the same settings, then change the exposure time and
+   take another frame to check that the camera can start a new session.
 
 ![A captured image in NINA](../../images/Setup/8.png)
 

@@ -22,8 +22,12 @@ a matching dark is absent or outside its temperature tolerance. The condition is
 logged. Set `DWARF_ALPACA_ALLOW_CONTINUE_WITHOUT_DARKS=false` to make that condition
 fail instead. dwarfAlp does not automatically start a long dark-library procedure.
 
-The mini's internal dark filter is firmware-controlled and is not presented as an
-ordinary NINA filter selection.
+The DWARF mini and Draco list **Dark** in NINA's filter selector. On the mini,
+the filter selection is sent with the next astronomy exposure. Selecting
+**Dark** skips the driver's dark-library check for that exposure.
+For a **DARK** frame in NINA's Legacy Sequencer, select and apply **Dark** in
+the Filter Wheel panel before starting the sequence. A DARK row uses the
+current filter.
 
 ## Completion and retrieval
 

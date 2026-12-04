@@ -1,9 +1,27 @@
+import logging
 import types
 
 import pytest
 
-from dwarf_alpaca.cli import _preflight_session, start_command
+from dwarf_alpaca import __version__
+from dwarf_alpaca.cli import _preflight_session, _VersionedLogHandler, start_command
 from dwarf_alpaca.config.settings import Settings
+
+
+def test_version_header_is_written_to_initial_and_rotated_log(tmp_path):
+    log_path = tmp_path / "start.log"
+    handler = _VersionedLogHandler(log_path, maxBytes=150, backupCount=1, encoding="utf-8")
+    try:
+        for _ in range(2):
+            handler.handle(logging.LogRecord("test", logging.INFO, "", 0, "x" * 100, (), None))
+    finally:
+        handler.close()
+
+    for path in (log_path, tmp_path / "start.log.1"):
+        assert path.read_text(encoding="utf-8").splitlines() == [
+            f"dwarfAlp version {__version__}",
+            "x" * 100,
+        ]
 
 
 class DummyStateStore:

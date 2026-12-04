@@ -65,11 +65,11 @@ IMX678_PROFILE = SensorProfile(
     resolution_y=2180,
     bits_per_pixel=16,
     ad_converter_bits=12,
-    max_binning=2,
+    max_binning=1,
     pixel_size_um=2.0,
     min_gain_db=0.0,
     max_gain_db=200.0,
-    min_exposure_s=0.00001,
+    min_exposure_s=0.0001,
     max_exposure_s=120.0,
     electrons_per_adu=[2.75],
     full_well_capacity_e=[11270.0],
@@ -152,6 +152,8 @@ def _sync_state_to_profile() -> SensorProfile:
     state.sensor_height = profile.resolution_y
     state.max_bin_x = profile.max_binning
     state.max_bin_y = profile.max_binning
+    state.bin_x = min(state.bin_x, state.max_bin_x)
+    state.bin_y = min(state.bin_y, state.max_bin_y)
     state.pixel_size_x = profile.pixel_size_um
     state.pixel_size_y = profile.pixel_size_um
     state.gain_min = int(profile.min_gain_db)
@@ -752,6 +754,7 @@ async def start_exposure(
             duration_value,
             light_value,
             continue_without_darks=continue_without_dark,
+            background_configuration=session.profile.capture.configure_alpaca_exposure_in_background,
         )
     except DwarfCommandError as exc:
         session.camera_state.capture_phase = CapturePhase.FAILED
@@ -841,9 +844,8 @@ async def get_image_ready():
 async def get_percent_completed():
     session = await get_session()
     runtime = session.camera_state
-    progress = session.get_v3_runtime_state().get("exposure_progress")
-    if isinstance(progress, list) and len(progress) == 2 and progress[1]:
-        return alpaca_response(value=max(0, min(100, int(round(100 * progress[0] / progress[1])))))
+    # V3 wait-shooting progress reaches 100% at the end of preparation,
+    # before the sensor has completed the exposure.
     if runtime.capture_phase == CapturePhase.READY:
         return alpaca_response(value=100)
     if runtime.start_time is None or runtime.duration <= 0:

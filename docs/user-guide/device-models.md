@@ -13,9 +13,8 @@ but retain model-specific client IDs, sensors, filters, and limits.
 
 The DWARF 3 preview stream can report 1920 x 1080; this is not its astronomy FITS
 geometry. DWARF 2 has no built-in filter wheel, so dwarfAlp deliberately does not
-advertise one (the DWARFLAB app still lists VIS and Astro for it). The mini exposes
-Astro and HO to Alpaca; its internal dark position is reserved for the firmware's
-dark-frame workflow.
+advertise one (the DWARFLAB app still lists VIS and Astro for it). The mini and
+both Draco editions expose **Dark** as a selectable Alpaca filter.
 
 ## Filters, exposures and gain per model
 
@@ -29,9 +28,9 @@ the nearest step.
 | --- | --- | --- | --- |
 | DWARF 2 | none (the app lists VIS, Astro) | 1, 1.3, 1.6, 2, 2.5, 3.2, 4, 5, 6, 8, 10, 13, 15 | 40–240, steps of 10 |
 | DWARF 3 | VIS, Astro, HO | 1 … 15, 30, 45, 60, 90, 120 | 40–240, steps of 10 |
-| DWARF mini | Astro, HO | 1 … 15, 30, 45, 60, 90, 120, 180 | 40–240, steps of 10 |
-| Draco Standard | Astro, HO | up to 500 (app list 30 … 300, 500) | 0, 2, 5, 10–240 |
-| Draco SHO | Astro, HO, SO | up to 500 (app list 30 … 300, 500) | 0, 2, 5, 10–240 |
+| DWARF mini | Astro, HO, Dark | 1 … 15, 30, 45, 60, 90, 120, 180 | 40–240, steps of 10 |
+| Draco Standard | Astro, HO, Dark | up to 500 (app list 30 … 300, 500) | 0, 2, 5, 10–240 |
+| Draco SHO | Astro, HO, SO, Dark | up to 500 (app list 30 … 300, 500) | 0, 2, 5, 10–240 |
 
 Shorter exposures (down to 1/10000 s) exist outside the astro mode.
 

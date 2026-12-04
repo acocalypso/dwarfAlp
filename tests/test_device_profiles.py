@@ -50,7 +50,7 @@ def test_v3_filter_indices_remain_model_specific():
     mini = get_device_profile("dwarfmini")
 
     assert dwarf3.filters.firmware_indices == (0, 1, 2)
-    assert mini.filters.firmware_indices == (1, 2)
+    assert mini.filters.firmware_indices == (1, 2, 3)
     assert dwarf3.filters.control_path == "v3-camera-param"
     assert mini.filters.control_path == "astro-start-ir-index"
 

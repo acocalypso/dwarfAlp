@@ -19,6 +19,7 @@ build/
 dist/
 DwarfAlpacaGUI.spec
 logs/
+/userlogs/
 dwarfii_api/
 apk/*.apk
 apk/*.apks

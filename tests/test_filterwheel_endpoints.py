@@ -44,7 +44,14 @@ def test_filterwheel_names_for_mini_fallback():
     assert resp.status_code == 200
     names = _value(resp)
     assert isinstance(names, list)
-    assert names == ["Astro", "HO"]
+    assert names == ["Astro", "HO", "Dark"]
+    dark = names.index("Dark")
+    try:
+        resp = mini_client.put("/api/v1/filterwheel/0/position", data={"Position": dark})
+        assert resp.status_code == 200 and resp.json()["ErrorNumber"] == 0
+        assert _value(mini_client.get("/api/v1/filterwheel/0/position")) == dark
+    finally:
+        mini_client.put("/api/v1/filterwheel/0/position", data={"Position": 0})
 
 
 def test_filterwheel_names_remap_legacy_labels_for_mini():
@@ -55,7 +62,7 @@ def test_filterwheel_names_remap_legacy_labels_for_mini():
 
     resp = mini_client.get("/api/v1/filterwheel/0/names")
     assert resp.status_code == 200
-    assert _value(resp) == ["Astro", "HO"]
+    assert _value(resp) == ["Astro", "HO", "Dark"]
 
 
 def test_filterwheel_connect_for_mini_tolerates_initial_timeout(monkeypatch: pytest.MonkeyPatch):

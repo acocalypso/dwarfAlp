@@ -94,7 +94,7 @@ from ..proto.task_center_pb2 import (
 )
 from . import dcg, exposure
 from .draco import DracoControls
-from .ftp_client import ASTRO_RAW_DIR_PREFIXES, DwarfFtpClient, FtpPhotoEntry
+from .ftp_client import DwarfFtpClient, FtpPhotoEntry
 from .http_client import DwarfHttpClient
 from .ws_client import DwarfCommandError, DwarfWsClient, send_and_check
 
@@ -301,7 +301,6 @@ FALLBACK_FILTER_LABELS = ["VIS", "Astro", "HO"]
 FALLBACK_FILTER_LABELS_MINI = ["Astro", "HO"]
 _MINI_CANONICAL_FILTER_LABELS = tuple(FALLBACK_FILTER_LABELS_MINI)
 
-_ASTRO_RAW_FOLDER_PREFIXES = tuple(f"{prefix}_" for prefix in ASTRO_RAW_DIR_PREFIXES)
 _MAX_JOYSTICK_SPEED = 30.0
 _MIN_JOYSTICK_SPEED = 0.1
 
@@ -573,6 +572,7 @@ class DwarfSession:
             port=settings.dwarf_ftp_port,
             timeout=settings.ftp_timeout_seconds,
             poll_interval=settings.ftp_poll_interval_seconds,
+            astro_directory_prefixes=(self.profile.capture.raw_folder_prefix,),
         )
         self._refs: dict[str, int] = {
             "telescope": 0,
@@ -1156,7 +1156,8 @@ class DwarfSession:
             return
 
         mode_switch = ReqSwitchShootingMode(mode=_V3_DSO_SHOOTING_MODE)
-        for attempt in range(1, _V3_MODE_SWITCH_BUSY_ATTEMPTS + 1):
+        attempts = _V3_MODE_SWITCH_BUSY_ATTEMPTS if self.profile.capture.retry_busy_mode_switch else 1
+        for attempt in range(1, attempts + 1):
             mode_response = await self._send_request(
                 _MODULE_DEVICE_CONFIG,
                 _CMD_TASK_SWITCH_SHOOTING_MODE,
@@ -1166,7 +1167,7 @@ class DwarfSession:
             )
             mode_code = int(getattr(mode_response, "code", protocol_pb2.OK))
             mode = int(getattr(mode_response, "shooting_mode_id", 0))
-            if mode_code != _V3_MODE_SWITCH_BUSY_CODE or attempt == _V3_MODE_SWITCH_BUSY_ATTEMPTS:
+            if mode_code != _V3_MODE_SWITCH_BUSY_CODE or attempt == attempts:
                 break
             # -8 (undocumented): the device is still leaving the previous
             # capture; the same request succeeds once it has settled.
@@ -1610,10 +1611,29 @@ class DwarfSession:
             total = int(getattr(message, "total", 0))
         except (TypeError, ValueError):
             return
+        first_progress = self._v3_exposure_progress is None
         self._v3_exposure_progress = (elapsed, total)
         self._capture_start_evidence_event.set()
         state = self.camera_state
         capture_id = state.capture_id
+        cont = self._continuous
+        preparing = state.capture_phase in {
+            CapturePhase.STARTING,
+            CapturePhase.EXPOSING,
+            CapturePhase.PROCESSING,
+        } or (
+            self.profile.capture.reapply_during_transfer
+            and state.capture_phase == CapturePhase.TRANSFERRING
+            and (cont is None or cont.first_capture_id == capture_id)
+        )
+        if first_progress and capture_id is not None and preparing:
+            logger.info(
+                "dwarf.camera.astro_preparation_progress",
+                capture_id=capture_id,
+                model=self.profile.model_id,
+                elapsed=elapsed,
+                total=total,
+            )
         # DWARF 3 can reload its internal capture preset near the end of the
         # wait-shooting preparation. When elapsed=7 is emitted, it follows that
         # reload and precedes 15288 starting the sensor exposure, so it is a
@@ -1623,12 +1643,7 @@ class DwarfSession:
             and capture_id is not None
             and self._v3_live_parameters_supported is not False
             and self._v3_runtime_reapply_capture_id != capture_id
-            and state.capture_phase
-            in {
-                CapturePhase.STARTING,
-                CapturePhase.EXPOSING,
-                CapturePhase.PROCESSING,
-            }
+            and preparing
         )
         if elapsed >= 7:
             logger.info(
@@ -1650,6 +1665,8 @@ class DwarfSession:
 
     async def _reapply_v3_capture_runtime_parameters(self, capture_id: str) -> None:
         state = self.camera_state
+        if state.capture_id != capture_id or state.capture_phase == CapturePhase.ABORTING:
+            return
         try:
             requested_gain = state.requested_gain
             if requested_gain is None:
@@ -3774,6 +3791,7 @@ class DwarfSession:
         light: bool,
         *,
         continue_without_darks: bool | None = None,
+        background_configuration: bool = False,
     ) -> None:
         state = self.camera_state
         if state.capture_task and not state.capture_task.done():
@@ -3789,12 +3807,13 @@ class DwarfSession:
         }:
             raise CaptureBusyError("capture_already_in_progress")
         mini_profile = self._is_dwarf_mini()
-        if mini_profile and not light:
+        if mini_profile and not light and (
+            state.filter_name.casefold() != "dark" or self._resolve_mini_capture_mode() != "astro"
+        ):
             state.capture_phase = CapturePhase.FAILED
-            state.last_error = "mini_dark_calibration_unverified"
+            state.last_error = "mini_dark_filter_required"
             raise CaptureConfigurationError(
-                "DWARF mini dark frames use the dedicated calibration workflow; "
-                "image delivery to NINA has not yet been hardware-verified"
+                "Select the DWARF mini Dark filter before taking dark frames in astronomy mode"
             )
         continuous_wanted = self._continuous_session_wanted(light, mini_profile)
         reuse_continuous = False
@@ -3804,11 +3823,11 @@ class DwarfSession:
             if not reuse_continuous and self._continuous is not None:
                 await self._end_continuous_session(reason="settings_changed_or_not_running")
             await self._ensure_ws()
-            if not reuse_continuous and self._astro_capture_needs_ready_wait():
-                # The DWARF is still closing the previous session (~70 s on a
-                # DWARF 3 in DSO mode). Answer StartExposure at once and start in
-                # the background: blocking here made NINA time out, resend
-                # StartExposure several times, get a 409 and abort the exposure.
+            if not reuse_continuous and (
+                background_configuration or self._astro_capture_needs_ready_wait()
+            ):
+                # Waiting for the previous session or applying the DWARF 3
+                # preset can exceed NINA's StartExposure request timeout.
                 self._defer_start_until_ready(
                     duration,
                     light,
@@ -3954,6 +3973,7 @@ class DwarfSession:
         self._v3_selected_astro_preset = None
         self._v3_runtime_reapply_capture_id = None
         self._v3_capture_param_mode_id = None
+        self._v3_exposure_progress = None
         state.last_dark_check_code = None
         state.capture_mode = self._resolve_mini_capture_mode() if mini_profile else "astro"
         frames_to_capture = max(1, int(state.requested_frame_count or 1))
@@ -4038,8 +4058,9 @@ class DwarfSession:
         if light and self.settings.go_live_before_exposure:
             await self._astro_go_live()
 
+        dark_filter_selected = state.filter_name.casefold() == "dark"
         dark_ready = True
-        if light:
+        if light and not dark_filter_selected:
             state.capture_phase = CapturePhase.WAITING_FOR_DARK
             try:
                 dark_ready = await self._ensure_dark_library(
@@ -4089,7 +4110,7 @@ class DwarfSession:
         try:
             astro_code = await self._start_astro_capture(
                 timeout=command_timeout,
-                force_on_dark_warning=bool(continue_without_darks),
+                force_on_dark_warning=dark_filter_selected or bool(continue_without_darks),
             )
             if self._uses_v3_protocol() and self._v3_live_parameters_supported:
                 try:
@@ -7063,11 +7084,15 @@ class DwarfSession:
         # One candidate per exposure: if both the original and the ``failed_``
         # name are listed (rename in progress), keep the renamed one.
         by_key: dict[str, FtpPhotoEntry] = {}
+        latest_time = time.time() + clock_tolerance
         for entry in entries:
             key = DwarfSession._continuous_frame_key(entry)
             if key in delivered:
                 continue
-            if entry.timestamp - duration < valid_after - clock_tolerance:
+            if (
+                entry.timestamp > latest_time
+                or entry.timestamp - duration < valid_after - clock_tolerance
+            ):
                 continue
             current = by_key.get(key)
             if current is None or DwarfSession._is_failed_stack_frame(entry):
@@ -7120,7 +7145,9 @@ class DwarfSession:
             entries: list[FtpPhotoEntry] = []
             try:
                 if cont.folder is None:
-                    latest = await self._ftp_client.get_latest_photo_entry(capture_kind="astro")
+                    latest = await self._ftp_client.get_latest_photo_entry(
+                        capture_kind="astro", excluded_astro_directory=self._last_continuous_folder
+                    )
                     if latest is not None and self._is_new_continuous_folder(
                         latest, cont.started_at
                     ):
@@ -7207,12 +7234,13 @@ class DwarfSession:
         if entry.directory == self._last_continuous_folder:
             return False
         folder_name = entry.directory.rstrip("/").rsplit("/", 1)[-1]
-        if not folder_name.startswith(_ASTRO_RAW_FOLDER_PREFIXES):
+        if not folder_name.startswith(self.profile.capture.raw_folder_prefix):
             return False
         folder_started = DwarfFtpClient._embedded_capture_timestamp(folder_name)
         if folder_started is None:
             return DwarfFtpClient._is_current_capture(entry, started_at - 5.0)
-        return folder_started >= started_at - self._CONTINUOUS_CLOCK_TOLERANCE_SECONDS
+        tolerance = self._CONTINUOUS_CLOCK_TOLERANCE_SECONDS
+        return started_at - tolerance <= folder_started <= time.time() + tolerance
 
     def _ensure_continuous_watchdog(self) -> None:
         task = self._continuous_watchdog
@@ -7250,7 +7278,9 @@ class DwarfSession:
         if self._continuous is not None:
             return  # a new session already started and handled live view itself
         task = self.camera_state.capture_task
-        if task is not None and not task.done():
+        if self.camera_state.capture_phase == CapturePhase.CONFIGURING or (
+            task is not None and not task.done()
+        ):
             # A new exposure is already starting: GoLive would hold the command
             # lock while that start needs it (Draco answers the mode switch
             # with -8 when it arrives mid-transition).
@@ -7289,7 +7319,7 @@ class DwarfSession:
             # do the same once the DWARF has finished closing the session.
             # The Draco returns to live view by itself and never answers this
             # GoLive (4 of 4 hardware attempts timed out), so skip it there.
-            if not self.simulation and self.draco is None:
+            if not self.simulation and self.profile.capture.restore_live_view:
                 go_live_task = asyncio.create_task(self._go_live_when_capture_stopped())
                 self._background_go_live_task = go_live_task
         if cont.folder and not self.simulation:
@@ -7300,7 +7330,7 @@ class DwarfSession:
             )
         if cont.folder:
             folder_name = cont.folder.rstrip("/").rsplit("/", 1)[-1]
-            if folder_name.startswith(_ASTRO_RAW_FOLDER_PREFIXES):
+            if folder_name.startswith(self.profile.capture.raw_folder_prefix):
                 self._schedule_astro_folder_cleanup(folder_name, capture_id=cont.first_capture_id)
 
     async def _report_frames_left_on_device(
@@ -7364,18 +7394,13 @@ class DwarfSession:
                 progress_task = asyncio.create_task(self._capture_frame_complete_event.wait())
                 trigger = "ftp"
                 try:
-                    exposure_budget = state.duration * max(
-                        1, state.requested_frame_count
-                    )
-                    deadline = time.monotonic() + max(exposure_budget + 55.0, 58.0)
+                    deadline = time.monotonic() + self._capture_transfer_timeout(state)
+                    active = {progress_task, ftp_task}
                     while True:
                         remaining = deadline - time.monotonic()
                         if remaining <= 0:
                             trigger = "capture_timeout"
                             break
-                        active = {progress_task}
-                        if not ftp_task.done():
-                            active.add(ftp_task)
                         done, _pending = await asyncio.wait(
                             active,
                             timeout=remaining,
@@ -7387,9 +7412,11 @@ class DwarfSession:
                         if progress_task in done and progress_task.result():
                             trigger = "stacking_progress"
                             break
-                        if ftp_task in done and ftp_task.result():
-                            trigger = "ftp"
-                            break
+                        if ftp_task in done:
+                            if ftp_task.result():
+                                trigger = "ftp"
+                                break
+                            active.discard(ftp_task)
                         # FTP timeout is not capture completion. Firmware may
                         # still be exposing/stacking and will notify us later.
                         trigger = "waiting_after_ftp_timeout"
@@ -7427,15 +7454,14 @@ class DwarfSession:
                 await self._attempt_album_capture(state)
             image_captured = state.image is not None
 
-        if astro_mode and image_captured:
+        if astro_mode and image_captured and self.profile.capture.restore_live_view:
             await self._astro_go_live()
         state.capture_phase = CapturePhase.READY if image_captured else CapturePhase.FAILED
         if astro_mode and image_captured and not self.simulation:
             self._schedule_astro_session_cleanup(state)
 
-    @staticmethod
-    def _astro_session_folder(path: str | None) -> str | None:
-        """Return the raw (DWARF_RAW_* / Draco_RAW_*) session folder name of a downloaded FITS path."""
+    def _astro_session_folder(self, path: str | None) -> str | None:
+        """Return the model's raw session folder from a downloaded FITS path."""
 
         if not isinstance(path, str) or not path.strip():
             return None
@@ -7443,7 +7469,7 @@ class DwarfSession:
         if len(parts) < 2:
             return None
         folder = parts[-2]
-        if not folder.startswith(_ASTRO_RAW_FOLDER_PREFIXES):
+        if not folder.startswith(self.profile.capture.raw_folder_prefix):
             return None
         return folder
 
@@ -7586,15 +7612,21 @@ class DwarfSession:
                 still_present=still_present,
             )
 
-    async def _attempt_ftp_capture(self, state: CameraState) -> bool:
-        baseline = state.pending_ftp_baseline
+    def _capture_transfer_timeout(self, state: CameraState) -> float:
         exposure_budget = state.duration * max(1, state.requested_frame_count)
         timeout = max(exposure_budget + 55.0, 58.0)
+        if state.capture_mode == "astro":
+            timeout += self.profile.capture.preparation_allowance_s
+        return timeout
+
+    async def _attempt_ftp_capture(self, state: CameraState) -> bool:
+        baseline = state.pending_ftp_baseline
         try:
             capture = await self._ftp_client.wait_for_new_photo(
                 baseline,
-                timeout=timeout,
+                timeout=self._capture_transfer_timeout(state),
                 capture_kind=state.capture_mode,
+                excluded_astro_directory=self._last_continuous_folder,
                 not_before=(
                     state.last_start_time - 5.0 if state.last_start_time is not None else None
                 ),
@@ -8286,6 +8318,9 @@ def configure_session(settings: Settings) -> None:
         _session._ftp_client.port = settings.dwarf_ftp_port
         _session._ftp_client.timeout = settings.ftp_timeout_seconds
         _session._ftp_client.poll_interval = settings.ftp_poll_interval_seconds
+        _session._ftp_client.astro_directory_prefixes = (
+            _session.profile.capture.raw_folder_prefix,
+        )
         _session._master_lock_acquired = False
         _session._ws_bootstrapped = False
         _session._time_synced = settings.force_simulation

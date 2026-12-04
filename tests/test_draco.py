@@ -49,10 +49,10 @@ def test_draco_model_names_normalize(label, expected):
 def test_draco_editions_differ_only_in_filters():
     standard = get_device_profile("draco")
     sho = get_device_profile("dracosho")
-    assert standard.filters.labels == ("Astro", "HO")
-    assert standard.filters.firmware_indices == (1, 2)
-    assert sho.filters.labels == ("Astro", "HO", "SO")
-    assert sho.filters.firmware_indices == (1, 2, 4)
+    assert standard.filters.labels == ("Astro", "HO", "Dark")
+    assert standard.filters.firmware_indices == (1, 2, 3)
+    assert sho.filters.labels == ("Astro", "HO", "SO", "Dark")
+    assert sho.filters.firmware_indices == (1, 2, 4, 3)
     for profile in (standard, sho):
         assert profile.is_draco
         assert profile.focal_length_mm == 340.0
@@ -76,6 +76,12 @@ def test_non_draco_profiles_keep_rggb_and_no_extra_devices():
 def test_draco_device_list_adds_rotator_and_switch():
     types = [device["DeviceType"] for device in build_device_list(get_device_profile("draco"))]
     assert types == ["Telescope", "Camera", "Focuser", "FilterWheel", "Rotator", "Switch"]
+
+
+def test_draco_advertises_firmware_exposure_limits():
+    with _client() as client:
+        assert _value(client.get("/api/v1/camera/0/exposuremin")) == 0.0001
+        assert _value(client.get("/api/v1/camera/0/exposuremax")) == 500.0
 
 
 @pytest.mark.parametrize(
@@ -124,11 +130,21 @@ def test_draco_unfused_dcg_frames_are_skipped(monkeypatch):
 
 
 def test_draco_filterwheel_names_follow_edition():
-    for model, names in (("draco", ["Astro", "HO"]), ("dracosho", ["Astro", "HO", "SO"])):
+    for model, names in (
+        ("draco", ["Astro", "HO", "Dark"]),
+        ("dracosho", ["Astro", "HO", "SO", "Dark"]),
+    ):
         filterwheel.state = type(filterwheel.state)()
         client = _client(model)
         assert client.put("/api/v1/filterwheel/0/connected", json={"Connected": True}).status_code == 200
         assert _value(client.get("/api/v1/filterwheel/0/names")) == names
+        dark = names.index("Dark")
+        try:
+            response = client.put("/api/v1/filterwheel/0/position", data={"Position": dark})
+            assert response.status_code == 200 and response.json()["ErrorNumber"] == 0
+            assert _value(client.get("/api/v1/filterwheel/0/position")) == dark
+        finally:
+            client.put("/api/v1/filterwheel/0/position", data={"Position": 0})
 
 
 def test_draco_switch_reports_and_sets_dew_heater_and_cooling():
