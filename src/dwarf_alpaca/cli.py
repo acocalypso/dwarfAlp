@@ -18,6 +18,7 @@ from .dwarf.session import (
 from .provisioning.cli import provision_command, provision_guide_command
 from .provisioning.workflow import create_state_store
 from .server import run_server
+from .session_logging import DiagnosticFormatter, SessionFilter, SessionFormatter
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,10 @@ class _VersionedLogHandler(RotatingFileHandler):
     def _open(self):
         stream = super()._open()
         if stream.tell() == 0:
-            stream.write(f"dwarfAlp version {__version__}\n")
+            stream.write(f"dwarfAlp version {__version__}\n"
+                         f"Session date: {datetime.now().astimezone().isoformat()}\n"
+                         f"{'TIME':<14}{'LEVEL':<10}{'COMPONENT':<14}MESSAGE\n"
+                         + "-" * 78 + "\n")
             stream.flush()
         return stream
 
@@ -58,9 +62,19 @@ def _configure_start_logging(settings: Settings) -> None:
         encoding="utf-8",
     )
     handler.setLevel(logging.INFO)
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    handler.setFormatter(SessionFormatter())
+    handler.addFilter(SessionFilter())
     setattr(handler, _START_LOG_HANDLER_FLAG, True)
     root_logger.addHandler(handler)
+    diagnostic = RotatingFileHandler(
+        log_path.with_suffix(".debug.jsonl"), maxBytes=5_000_000,
+        backupCount=3, encoding="utf-8",
+    )
+    diagnostic.setLevel(logging.DEBUG)
+    diagnostic.setFormatter(DiagnosticFormatter())
+    setattr(diagnostic, _START_LOG_HANDLER_FLAG, True)
+    root_logger.addHandler(diagnostic)
+    # Keep the effective level unchanged; preserve all previously emitted events.
     logger.info("cli.start.logfile_enabled path=%s", log_path)
 
 
@@ -202,6 +216,10 @@ def main() -> None:
     import argparse
 
     logging.basicConfig(level=logging.INFO)
+    for handler in logging.getLogger().handlers:
+        if type(handler) is logging.StreamHandler:
+            handler.setFormatter(SessionFormatter(color=bool(getattr(handler.stream, "isatty", lambda: False)())))
+            handler.addFilter(SessionFilter())
 
     parser = argparse.ArgumentParser(
         prog="dwarf-alpaca", description="dwarfAlp ASCOM Alpaca server"
