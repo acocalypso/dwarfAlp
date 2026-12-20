@@ -14,8 +14,8 @@ compatibility. No update was uploaded to a telescope.
 The DWARF 3 ZIP has 140 entries; the Mini ZIP has 55 entries. Both are full
 update archives (`updateFileType=0`, `fileDiff=null`), not complete flash images.
 Original ZIPs remain local and ignored by Git under the repository's firmware
-artifact policy. Public acquisition metadata and archive member inventories are
-in `firmware-analysis/metadata/releases/`.
+artifact policy. The download tool writes acquisition metadata and archive member
+inventories to the local, ignored `firmware-analysis/metadata/releases/`.
 
 ## Discovery and direct download links
 

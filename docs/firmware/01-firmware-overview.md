@@ -13,9 +13,9 @@ The analysis below retains its original Mini 1.1.3.2 evidence baseline.
 
 The original artifact remains untouched. Extraction was performed with path
 traversal checks into the ignored `firmware-analysis/extracted/` tree. The
-bundle contains 43 files. See
-`firmware-analysis/metadata/inventory.md` for every extracted file, size, file
-classification, SHA-256, and Shannon entropy.
+bundle contains 43 files. The commands under [Reproduction](#reproduction)
+create a local `firmware-analysis/metadata/inventory.md` with every extracted
+file, size, file classification, SHA-256, and Shannon entropy.
 
 No SquashFS, UBI/UBIFS, JFFS2, ext filesystem, CramFS, cpio/initramfs, FIT,
 uImage, Android sparse image, MBR, or GPT container was found. This is a

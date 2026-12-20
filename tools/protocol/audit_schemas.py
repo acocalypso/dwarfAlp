@@ -331,6 +331,11 @@ def main() -> int:
     parser.add_argument("--json", type=Path)
     parser.add_argument("--markdown", type=Path)
     args = parser.parse_args()
+    if not args.firmware.is_file():
+        parser.error(
+            f"{args.firmware} not found; create it as described in "
+            "docs/firmware/01-firmware-overview.md or pass --firmware"
+        )
 
     canonical = _index_descriptor_set(_compile_current_protos())
     runtime_facade = _index_descriptor_set(_load_runtime_facade_descriptor())

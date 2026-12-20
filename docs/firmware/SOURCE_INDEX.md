@@ -41,9 +41,9 @@
 
 Machine-readable sources:
 
-- `firmware-analysis/metadata/inventory.json`
-- `firmware-analysis/metadata/bilbo-protos.json`
-- `firmware-analysis/metadata/bilbo-protos.pb`
+- [`firmware-protobuf.json`](../site/firmware-protobuf.json)
+- `firmware-analysis/metadata/inventory.json` and `bilbo-protos.pb` (local only;
+  see [Reproduction](01-firmware-overview.md#reproduction))
 - [17-bilbo-internals.md](17-bilbo-internals.md)
 - [18-live-image-analysis.md](18-live-image-analysis.md)
 

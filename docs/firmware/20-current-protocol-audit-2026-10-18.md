@@ -35,7 +35,7 @@ Changes from the older baseline:
 - `task_center.proto`: four new messages and camera HDR/aspect-ratio state.
 - `voice_assistant.proto`: city-name metadata on voice schedule parameters.
 
-Curated exact metadata:
+Exact metadata used for this audit (local files, not in the repository):
 
 - `firmware-analysis/metadata/releases/dwarf3-v1.5.3.9-protos.json` and `.pb`.
 - `firmware-analysis/metadata/releases/mini-v1.1.4.4-protos.json` and `.pb`.

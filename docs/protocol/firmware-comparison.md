@@ -4,7 +4,8 @@ This audit compares the checked-in protocol surface with two independent primary
 sources:
 
 - the 16 exact `FileDescriptorProto` records recovered from DWARF Mini firmware
-  1.1.3.2 (`firmware-analysis/metadata/bilbo-protos.pb`); and
+  1.1.3.2 (`bilbo-protos.pb`, a local file that the
+  [extraction commands](../firmware/01-firmware-overview.md#reproduction) create); and
 - the command registry and protobuf request wrappers decompiled from DWARFLAB
   3.4.1 (`docs/apk-analysis/api-inventory.json`).
 

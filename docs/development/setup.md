@@ -45,7 +45,7 @@ credentials or runtime state.
 - `scripts/` — repository generation/maintenance commands
 - `tools/` — standalone protocol and firmware research utilities
 - `docs/site/` — authored Pages shell plus generated data
-- `firmware-analysis/metadata/` — curated, tracked firmware evidence
+- `firmware-analysis/` — local firmware analysis workspace, ignored by Git
 
 Read [architecture](architecture.md) before changing session ownership, transports,
 capture state, or device routers.

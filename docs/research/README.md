@@ -36,8 +36,8 @@ dwarfAlp. It is deliberately separate from installation and NINA guidance.
 ## Reproducibility and safety
 
 `scripts/` rebuilds repository inventories/site data. `tools/protocol/` and
-`tools/firmware/` contain standalone audit/extraction utilities. Only curated metadata
-under `firmware-analysis/metadata/` is tracked; original vendor archives, extracted
+`tools/firmware/` contain standalone audit/extraction utilities. They write
+to the local, ignored `firmware-analysis/` workspace. Original vendor archives, extracted
 filesystems, APKs, decompiler output, and Ghidra projects remain local and ignored.
 
 Some documented device operations can move hardware, delete media, reset state, or

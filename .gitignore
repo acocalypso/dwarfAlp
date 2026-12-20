@@ -26,14 +26,12 @@ apk/*.apks
 .vscode/settings.json
 scripts/Updater/*
 
-# Disposable firmware extraction and decompiler output. Keep only curated
-# metadata, scripts, and documentation under version control.
-firmware-analysis/extracted/
-firmware-analysis/work/
-firmware-analysis/ghidra-projects/
+# Local firmware analysis workspace: extracted files, descriptors, inventories
+# and decompiler output. Findings are documented under docs/firmware/.
+/firmware-analysis/
 
 # Original vendor firmware may contain embedded network credentials and is
-# retained locally only. Commit hashes, inventories, and redacted metadata.
+# retained locally only. Record hashes and findings in docs/firmware/.
 firmware/*.zip
 
 # Historical local note. Curated Draco findings live in docs/site/draco.html.

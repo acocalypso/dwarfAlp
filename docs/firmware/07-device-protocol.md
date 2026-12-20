@@ -50,7 +50,7 @@ state uses `0 idle`, `1 running`, `2 stopping`, `3 stopped`. The device state
 contains a calibration result (`azi`, `alt`). **VERIFIED**
 
 The complete machine-readable descriptor inventory is
-`firmware-analysis/metadata/bilbo-protos.json`. Command-number bindings still
+[`firmware-protobuf.json`](../site/firmware-protobuf.json). Command-number bindings still
 come from APK/capture evidence because the embedded descriptors define payloads,
 not the outer WebSocket dispatch IDs.
 

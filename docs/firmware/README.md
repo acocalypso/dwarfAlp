@@ -30,8 +30,8 @@ separately from the authorized live partition acquisition.
 
 Start with the [firmware overview](01-firmware-overview.md), then use the
 [source index](SOURCE_INDEX.md) to trace claims to evidence. Exact recovered
-protobuf metadata is retained in
-`firmware-analysis/metadata/bilbo-protos.json`; the generated human reference is
+protobuf metadata is published in
+[`firmware-protobuf.json`](../site/firmware-protobuf.json); the generated human reference is
 [07-device-protocol.md](07-device-protocol.md).
 
 For the consolidated native runtime model, decompilation coverage, capture
