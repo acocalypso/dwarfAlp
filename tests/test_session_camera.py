@@ -1869,3 +1869,53 @@ async def test_gain_between_dwarf_steps_uses_the_nearest_value():
     assert gain == 60
     *_ignored, gain = await session._resolve_v3_astro_controls(10.0, 245)
     assert gain == 240
+
+
+@pytest.mark.asyncio
+async def test_dwarf2_capture_skips_filter_selection(monkeypatch):
+    # Issue acocalypso/dwarfAlp#17: DWARF 2 has no filter wheel, so the generic
+    # VIS/Astro/HO fallback options are not controllable. Requiring one rejected
+    # every NINA capture with "No filter could be selected".
+    session = DwarfSession(Settings(force_simulation=True, dwarf_device_model="dwarf2"))
+    session.simulation = False
+
+    async def no_params_config():
+        return None
+
+    async def fail_apply(*_args, **_kwargs):
+        raise AssertionError("DWARF 2 must not apply a filter")
+
+    monkeypatch.setattr(session, "_ensure_params_config", no_params_config)
+    monkeypatch.setattr(session, "_apply_filter_option", fail_apply)
+
+    await session._ensure_selected_filter()
+
+    assert session.camera_state.filter_index is None
+    assert session.camera_state.applied_filter_name is None
+
+
+@pytest.mark.asyncio
+async def test_dwarf2_astro_start_uses_filterless_sentinel(monkeypatch):
+    session = DwarfSession(Settings(force_simulation=True, dwarf_device_model="dwarf2"))
+    session.simulation = False
+    captured: dict[str, object] = {}
+
+    async def fake_begin_request(module_id, command_id, request, _response_cls):
+        captured["request"] = astro_pb2.ReqCaptureRawLiveStacking.FromString(
+            request.SerializeToString()
+        )
+        response = ComResponse()
+        response.code = protocol_pb2.OK
+        future = asyncio.get_running_loop().create_future()
+        future.set_result(response)
+        return future
+
+    monkeypatch.setattr(session, "_begin_request", fake_begin_request)
+
+    code = await session._start_astro_capture(timeout=5.0)
+
+    assert code == protocol_pb2.OK
+    request = captured["request"]
+    assert isinstance(request, astro_pb2.ReqCaptureRawLiveStacking)
+    assert request.ir_index == -1
+

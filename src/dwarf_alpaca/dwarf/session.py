@@ -5496,6 +5496,18 @@ class DwarfSession:
 
     async def _ensure_selected_filter(self) -> None:
         state = self.camera_state
+        if self.profile.filters.control_path == "none":
+            # Models without a filter wheel (DWARF 2) start astronomy captures
+            # with the ir_index=-1 sentinel. The generic VIS/Astro/HO fallback
+            # labels are not device controls, so requiring one rejected every
+            # capture with "No filter could be selected".
+            state.applied_filter_name = None
+            logger.debug(
+                "dwarf.camera.filter_selection_skipped",
+                model=self.profile.model_id,
+                reason="no_filter_wheel",
+            )
+            return
         index = state.filter_index
         if index is None:
             await self._ensure_default_filter()
