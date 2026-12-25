@@ -110,7 +110,16 @@ def _resolve_advertised_host(settings: Settings) -> str:
 
 def _resolve_discovery_interface(settings: Settings) -> str:
     configured = settings.discovery_interface.strip()
-    if configured not in {"", "0.0.0.0", "::"}:
+    if configured in {"0.0.0.0", "::"}:
+        # An explicit wildcard binds every interface. This is required for
+        # UDP broadcast discovery: on Linux a socket bound to a single
+        # unicast address does not receive subnet-directed (x.x.x.255) or
+        # limited broadcasts (255.255.255.255), so clients that scan by
+        # broadcast (e.g. NINA's Alpaca discovery) never reach the
+        # responder. The advertised host in the discovery payload is
+        # resolved independently, so ServerUrl is unaffected by the bind.
+        return configured
+    if configured:
         return configured
     return _resolve_advertised_host(settings)
 
